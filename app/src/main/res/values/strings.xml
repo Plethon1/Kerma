@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kerma</string>
+
+    <!-- Tabs -->
+    <string name="tab_overview">Overview</string>
+    <string name="tab_owed_to_me">Who Owes Me</string>
+    <string name="tab_i_owe">I Owe</string>
+    <string name="tab_transactions">Transactions</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Overview -->
+    <string name="available_balance">Available balance</string>
+    <string name="net_position">Net position</string>
+    <string name="net_position_hint">Balance + incoming + owed to you − what you owe</string>
+    <string name="owed_to_me">Owed to me</string>
+    <string name="i_owe">I owe</string>
+    <string name="total_income">Total income</string>
+    <string name="total_expenses">Total expenses</string>
+    <string name="quick_owes_me">Owes me</string>
+    <string name="quick_i_owe">I owe</string>
+    <string name="quick_txn">Income/Exp.</string>
+    <string name="recent">Recent</string>
+    <string name="no_activity">Nothing recorded yet.</string>
+    <string name="opening_hint">Tip: set your starting balance in Settings.</string>
+
+    <!-- People lists -->
+    <string name="outstanding_to_me">Outstanding to you</string>
+    <string name="outstanding_i_owe">You still owe</string>
+    <string name="you_owe">You owe %s</string>
+    <string name="search">Search</string>
+    <string name="filter_all">All</string>
+    <string name="filter_active">Active</string>
+    <string name="filter_partial">Partial</string>
+    <string name="filter_paid">Paid</string>
+    <string name="sort_by">Sort: %s</string>
+    <string name="sort_outstanding">Outstanding</string>
+    <string name="sort_amount">Amount</string>
+    <string name="sort_date">Date</string>
+    <string name="empty_owed_title">No one owes you yet</string>
+    <string name="empty_i_owe_title">You don\'t owe anyone</string>
+    <string name="empty_body">Tap + to add an entry.</string>
+    <string name="empty_filter">Nothing here</string>
+
+    <string name="status_settled">Paid</string>
+    <string name="status_open">Open</string>
+    <string name="status_partial">Partially paid</string>
+    <string name="status_due_today">Due today</string>
+    <plurals name="due_in">
+        <item quantity="one">Due in %d day</item>
+        <item quantity="other">Due in %d days</item>
+    </plurals>
+    <plurals name="overdue_by">
+        <item quantity="one">%d day overdue</item>
+        <item quantity="other">%d days overdue</item>
+    </plurals>
+    <plurals name="open_items">
+        <item quantity="one">%d open</item>
+        <item quantity="other">%d open</item>
+    </plurals>
+    <plurals name="stat_overdue">
+        <item quantity="one">%d overdue</item>
+        <item quantity="other">%d overdue</item>
+    </plurals>
+    <plurals name="stat_due_soon">
+        <item quantity="one">%d due soon</item>
+        <item quantity="other">%d due soon</item>
+    </plurals>
+    <plurals name="stat_partial">
+        <item quantity="one">%d partially paid</item>
+        <item quantity="other">%d partially paid</item>
+    </plurals>
+
+    <!-- Person -->
+    <string name="balance_they_owe">Owes you %s</string>
+    <string name="balance_even">All paid</string>
+    <string name="original_total">Original</string>
+    <string name="repaid_total">Repaid</string>
+    <string name="remaining_total">Remaining</string>
+    <string name="reliable">Pays on time</string>
+    <string name="sometimes_late">Sometimes late</string>
+    <string name="often_late">Often late</string>
+    <string name="history">History</string>
+    <string name="payments">Repayments</string>
+    <string name="paid_of">%1$s of %2$s repaid</string>
+    <string name="remaining">%s left</string>
+    <string name="due_on">Due %s</string>
+    <string name="untitled">Debt</string>
+    <string name="tag_lent">Lent from balance</string>
+    <string name="tag_borrowed">Borrowed into balance</string>
+    <string name="rename">Rename</string>
+    <string name="edit">Edit</string>
+    <string name="delete_person_title">Delete %s?</string>
+    <string name="delete_person_body">All entries and repayments for this person will be removed.</string>
+
+    <!-- Debt sheet -->
+    <string name="add_debt">New debt</string>
+    <string name="edit_debt">Edit debt</string>
+    <string name="add">Add</string>
+    <string name="person_name">Name</string>
+    <string name="creditor_name">Creditor name</string>
+    <string name="direction_they_owe">Owes me</string>
+    <string name="direction_i_owe">I owe</string>
+    <string name="what_for">Description</string>
+    <string name="note">Note</string>
+    <string name="date">Date</string>
+    <string name="due_date">Deadline</string>
+    <string name="no_due_date">None</string>
+    <string name="quick_1w">1 week</string>
+    <string name="quick_2w">2 weeks</string>
+    <string name="quick_1m">1 month</string>
+    <string name="cash_lent">I gave this cash from my balance</string>
+    <string name="cash_lent_hint">Turn on if money left your balance (a loan). Leave off if they owe you for something else, so your balance stays the same.</string>
+    <string name="cash_borrowed">I received this cash into my balance</string>
+    <string name="cash_borrowed_hint">Turn on if you borrowed money and it is in your balance. Leave off for unpaid bills or services.</string>
+    <string name="error_below_paid">Can\'t be less than what was already repaid (%s)</string>
+
+    <!-- Repayments -->
+    <string name="add_payment">Repayment</string>
+    <string name="edit_payment">Edit repayment</string>
+    <string name="mark_settled">Paid in full</string>
+    <string name="error_overpay">Maximum %s</string>
+    <string name="error_rejected">Not saved: the amount would exceed the debt.</string>
+
+    <!-- Transactions -->
+    <string name="income">Income</string>
+    <string name="expense">Expenses</string>
+    <string name="debts_short">Debts</string>
+    <string name="month_net">Net</string>
+    <string name="repayments_not_income">Debt repayments change your balance but are not counted as income or expenses.</string>
+    <string name="add_transaction">New transaction</string>
+    <string name="edit_transaction">Edit transaction</string>
+    <string name="category">Category</string>
+    <string name="description">Description</string>
+    <string name="no_transactions">No transactions this month</string>
+    <string name="no_transactions_body">Tap + to add income or an expense.</string>
+
+    <string name="feed_income">Income</string>
+    <string name="feed_expense">Expense</string>
+    <string name="feed_repaid_to_me">Repayment received</string>
+    <string name="feed_i_repaid">Repayment made</string>
+    <string name="feed_lent">Lent</string>
+    <string name="feed_borrowed">Borrowed</string>
+    <string name="feed_new_receivable">Owes you</string>
+    <string name="feed_new_payable">You owe</string>
+
+    <string name="cat_salary">Salary</string>
+    <string name="cat_freelance">Freelance</string>
+    <string name="cat_business">Business</string>
+    <string name="cat_gift">Gift</string>
+    <string name="cat_refund">Refund</string>
+    <string name="cat_food">Food &amp; drinks</string>
+    <string name="cat_groceries">Groceries</string>
+    <string name="cat_transport">Transport</string>
+    <string name="cat_housing">Housing</string>
+    <string name="cat_bills">Bills</string>
+    <string name="cat_shopping">Shopping</string>
+    <string name="cat_health">Health</string>
+    <string name="cat_entertainment">Entertainment</string>
+    <string name="cat_other">Other</string>
+
+    <!-- Common -->
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+    <string name="back">Back</string>
+
+    <!-- Settings -->
+    <string name="money">Money</string>
+    <string name="opening_balance">Starting balance</string>
+    <string name="opening_balance_hint">The cash you had before you started using the app. Can be zero or negative.</string>
+    <string name="appearance">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="language">Language</string>
+    <string name="lang_system">System default</string>
+    <string name="backup">Backup</string>
+    <string name="export_backup">Export to file</string>
+    <string name="import_backup">Restore from file</string>
+    <string name="backup_hint">Backups are saved only where you choose, as a plain file or protected with a password. Restoring replaces everything in the app.</string>
+    <string name="import_warning">Restoring replaces everything currently in the app.</string>
+    <string name="restore">Restore</string>
+    <string name="backup_done">Backup saved</string>
+    <string name="restore_done">Data restored</string>
+    <string name="backup_failed">Something went wrong. Nothing was changed.</string>
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_body">Kerma has no internet access and never sends your data anywhere. It only asks to show notifications if you turn on reminders, and to read contact names if you turn on contacts. Your data stays in the app\'s private storage on this device and is excluded from cloud backups.</string>
+    <string name="contacts_title">Contacts</string>
+    <string name="contacts_use">Pick people from contacts</string>
+    <string name="contacts_footer">Off by default. When on, Kerma looks up names in your contacts, on this phone only, while you add someone. Only the name you choose is saved; nothing else is read, copied or sent anywhere.</string>
+    <string name="contacts_off_revokes">Turning it off also gives the permission back to Android.</string>
+    <string name="contacts_blocked">Contacts access is turned off for Kerma. Allow it in Android settings to pick people from contacts.</string>
+    <string name="open_app_settings">Open app settings</string>
+    <string name="contacts_pick">Choose from contacts</string>
+
+    <!-- v2.1: quick add, undo, reminders -->
+    <string name="more_options">More options</string>
+    <string name="pay_all">All %s</string>
+    <string name="pay_half">Half %s</string>
+    <string name="undo">Undo</string>
+    <string name="undo_debt_deleted">Debt deleted</string>
+    <string name="undo_payment_deleted">Repayment deleted</string>
+    <string name="undo_person_deleted">Removed</string>
+    <string name="undo_settled">Marked as paid</string>
+    <string name="undo_txn_deleted">Transaction deleted</string>
+    <string name="swipe_hint">Swipe right to mark as paid, left to delete.</string>
+    <string name="send_reminder">Send reminder</string>
+    <string name="reminder_text">Hi %1$s! Just a friendly reminder about %2$s:</string>
+    <string name="reminder_thanks">Thanks! 🙂</string>
+    <string-array name="quick_descriptions">
+        <item>Coffee</item>
+        <item>Dinner</item>
+        <item>Drinks</item>
+        <item>Taxi</item>
+        <item>Groceries</item>
+        <item>Tickets</item>
+        <item>Rent</item>
+        <item>Loan</item>
+    </string-array>
+
+    <!-- v2.2 -->
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="tomorrow">Tomorrow</string>
+    <plurals name="in_days">
+        <item quantity="one">in %d day</item>
+        <item quantity="other">in %d days</item>
+    </plurals>
+    <string name="scheduled">Scheduled</string>
+    <string name="upcoming">Upcoming</string>
+    <string name="incoming_amount">%s incoming</string>
+    <string name="scheduled_amount">%s scheduled to pay</string>
+    <string name="plus_scheduled">+ %s scheduled</string>
+    <string name="spending_by_category">Spending by category</string>
+    <string name="custom_category">Custom</string>
+    <string name="category_name">Category name</string>
+    <string name="scheduled_income_hint">Future date: shown as incoming, and added to your balance on %s.</string>
+    <string name="scheduled_expense_hint">Future date: shown as scheduled, and taken from your balance on %s.</string>
+    <string name="feedback">Sounds &amp; haptics</string>
+    <string name="sounds">Sounds</string>
+    <string name="haptics">Haptics</string>
+    <string name="sounds_hint">Sounds play at your media volume. Turn them up or down with the volume buttons.</string>
+
+    <!-- v2.3 -->
+    <string name="tagline">Who owes what, at a glance.</string>
+    <string name="notifications">Notifications</string>
+    <string name="reminders">Daily reminders</string>
+    <string name="reminder_time">Time</string>
+    <string name="reminders_hint">One quiet check a day for debts that are due, late payments and scheduled money. Off by default, and nothing leaves your phone.</string>
+    <string name="notifications_blocked">Notifications are turned off for Kerma. Allow them in Android settings to get reminders.</string>
+    <string name="open_notification_settings">Open notification settings</string>
+    <string name="test_sound">Play a test sound</string>
+    <string name="sounds_paused_silent">Your phone is on silent or vibrate, so sounds are paused. Turn the ringer on to hear them.</string>
+    <string name="sounds_media_muted">Media volume is off. Turn it up with the volume buttons to hear the sounds.</string>
+    <string name="main_currency">Currency</string>
+    <string name="repeat">Repeat</string>
+    <string name="repeat_never">Never</string>
+    <string name="repeat_weekly">Weekly</string>
+    <string name="repeat_monthly">Monthly</string>
+    <string name="repeat_yearly">Yearly</string>
+    <string name="repeat_hint">The next one is added on its date and shows under Upcoming. Delete the upcoming one to stop it.</string>
+    <string name="skip">Skip</string>
+    <string name="get_started">Get started</string>
+    <string name="welcome_title">Welcome to Kerma</string>
+    <string name="welcome_point_debts">Who owes you, and what you owe</string>
+    <string name="welcome_point_money">Income, expenses and what\'s coming up</string>
+    <string name="welcome_point_private">Private: no account, no internet, no ads</string>
+    <string name="welcome_balance">How much money do you have right now?</string>
+    <string name="notif_channel">Reminders</string>
+    <string name="notif_owed_today">%1$s owes you %2$s, due today</string>
+    <string name="notif_i_owe_today">You owe %1$s %2$s, due today</string>
+    <string name="notif_i_owe_tomorrow">You owe %1$s %2$s, due tomorrow</string>
+    <string name="notif_income_today">%1$s: %2$s added to your balance today</string>
+    <string name="notif_expense_today">%1$s: %2$s taken from your balance today</string>
+    <plurals name="notif_owed_late">
+        <item quantity="one">%1$s is %3$d day late with %2$s</item>
+        <item quantity="other">%1$s is %3$d days late with %2$s</item>
+    </plurals>
+    <plurals name="notif_i_owe_late">
+        <item quantity="one">You\'re %3$d day late paying %1$s %2$s</item>
+        <item quantity="other">You\'re %3$d days late paying %1$s %2$s</item>
+    </plurals>
+    <plurals name="notif_title_many">
+        <item quantity="one">%d reminder</item>
+        <item quantity="other">%d reminders</item>
+    </plurals>
+
+    <!-- v2.3.1 -->
+    <string name="discard_title">Discard this entry?</string>
+    <string name="discard">Discard</string>
+    <string name="choose_language">Choose your language</string>
+    <string name="send_test_reminder">Send a test reminder</string>
+    <string name="notif_test_title">Reminders are on</string>
+    <string name="notif_test_body">Kerma will check every day at %s and only notify you when something needs you.</string>
+
+    <!-- v2.3.2 -->
+    <string name="sounds_respect_silent">Quiet when the phone is on silent</string>
+    <string name="reminder_time_custom">Other time…</string>
+    <string name="reminder_time_title">Reminder time</string>
+    <!-- v2.4 -->
+    <string name="balance_title">Balance</string>
+    <string name="balance_details">Show balance details</string>
+    <string name="period_1m">1M</string>
+    <string name="period_3m">3M</string>
+    <string name="period_1y">1Y</string>
+    <string name="change_since">since %s</string>
+    <string name="balance_how">How your balance changed</string>
+    <string name="balance_on">Balance on %s</string>
+    <string name="balance_now">Balance today</string>
+    <string name="balance_footer">Only money that actually moved counts. Scheduled entries count from their date, and debts with no money handed over don\'t change it.</string>
+    <string name="flow_lent">Lent to people</string>
+    <string name="flow_repaid_to_me">Paid back to you</string>
+    <string name="flow_borrowed">Borrowed</string>
+    <string name="flow_i_repaid">You paid back</string>
+    <string name="income_by_category">Income by category</string>
+    <string name="other_categories">Other</string>
+    <string name="lending_now">Lending right now</string>
+    <string name="lending_footer">Everything still open with people, including debts with no money handed over.</string>
+    <string name="balance_no_moves">No money moved in this period.</string>
+    <string name="remind_me">Remind me</string>
+    <string name="lead_0">On the day</string>
+    <string name="lead_1">1 day before</string>
+    <string name="lead_3">3 days before</string>
+    <string name="lead_7">A week before</string>
+    <string name="rem_deadlines">Debt deadlines</string>
+    <string name="rem_money">Scheduled &amp; repeating payments</string>
+    <string name="rem_late">Late payments</string>
+    <string name="notif_owed_tomorrow">%1$s owes you %2$s, due tomorrow</string>
+    <string name="notif_income_tomorrow">%1$s: %2$s arrives tomorrow</string>
+    <string name="notif_expense_tomorrow">%1$s: %2$s is due tomorrow</string>
+    <plurals name="notif_owed_in">
+        <item quantity="one">%1$s owes you %2$s, due in %3$d day</item>
+        <item quantity="other">%1$s owes you %2$s, due in %3$d days</item>
+    </plurals>
+    <plurals name="notif_i_owe_in">
+        <item quantity="one">You owe %1$s %2$s, due in %3$d day</item>
+        <item quantity="other">You owe %1$s %2$s, due in %3$d days</item>
+    </plurals>
+    <plurals name="notif_income_in">
+        <item quantity="one">%1$s: %2$s arrives in %3$d day</item>
+        <item quantity="other">%1$s: %2$s arrives in %3$d days</item>
+    </plurals>
+    <plurals name="notif_expense_in">
+        <item quantity="one">%1$s: %2$s is due in %3$d day</item>
+        <item quantity="other">%1$s: %2$s is due in %3$d days</item>
+    </plurals>
+    <!-- v2.4.1 -->
+    <string name="lending_month">Lending this month</string>
+    <string name="lent_not_expense">Not an expense: you\'ll get it back</string>
+    <string name="borrowed_not_income">Not income: you\'ll pay it back</string>
+    <string name="balance_change_month">Change in your balance</string>
+    <string name="see_lending_entries">Show these entries</string>
+    <string name="lending_footer_month">Lending moves money in and out of your balance, but it is never counted as spending or income.</string>
+    <!-- v2.5 -->
+    <string name="security_title">Privacy &amp; security</string>
+    <string name="passcode_lock">Passcode lock</string>
+    <string name="change_passcode">Change passcode</string>
+    <string name="unlock_biometric">Unlock with fingerprint</string>
+    <string name="lock_after">Ask for the passcode</string>
+    <string name="lock_now">Immediately</string>
+    <string name="lock_1m">1 minute</string>
+    <string name="lock_5m">5 minutes</string>
+    <string name="ok">OK</string>
+    <string name="locked_out_title">Kerma can\'t open your data</string>
+    <string name="locked_out_msg">This data was encrypted by an earlier test version and can\'t be opened any more. Erase it to start again, then restore a backup.</string>
+    <string name="erase_and_restart">Erase and start again</string>
+    <string name="choose_passcode">Choose a passcode</string>
+    <string name="repeat_passcode">Enter it again</string>
+    <string name="current_passcode">Enter your current passcode</string>
+    <string name="enter_passcode">Enter passcode</string>
+    <string name="passcodes_differ">The passcodes didn\'t match. Try again.</string>
+    <string name="wrong_passcode">Wrong passcode</string>
+    <string name="try_again_in">Too many tries. Try again in %s</string>
+    <string name="unlock_title">Unlock Kerma</string>
+    <string name="use_passcode">Use passcode</string>
+    <string name="backup_password_title">Protect with a password?</string>
+    <string name="backup_password_msg">Optional. With a password, nobody can open the backup file without it. Keep it somewhere safe: it can\'t be recovered.</string>
+    <string name="password">Password</string>
+    <string name="repeat_password">Repeat password</string>
+    <string name="passwords_differ">The passwords don\'t match.</string>
+    <string name="export_plain">Export without password</string>
+    <string name="export_protected">Export with password</string>
+    <string name="restore_password_title">Password-protected backup</string>
+    <string name="restore_password_msg">Enter the password you chose when you exported it.</string>
+    <string name="wrong_password">Wrong password. Try again.</string>
+    <string name="erase_all">Erase all data</string>
+    <string name="erase_footer">Deletes everything Kerma keeps on this phone. Export a backup first if you might need it.</string>
+    <string name="erase_title">Erase all data?</string>
+    <string name="erase_msg">This deletes all people, debts, transactions, settings and your passcode from this phone. It can\'t be undone.</string>
+    <string name="erase_next">Erase</string>
+    <string name="erase_confirm_title">Are you sure?</string>
+    <string name="erase_confirm_msg">Everything in Kerma will be deleted now.</string>
+    <string name="erase_go">Erase everything</string>
+    <plurals name="notif_private">
+        <item quantity="one">Something needs your attention</item>
+        <item quantity="other">%d things need your attention</item>
+    </plurals>
+    <!-- v2.5.1 -->
+    <string name="passcode_no_recovery">If you forget it, it can\'t be recovered. Only a backup can bring your data back.</string>
+    <string name="opt_6_digits">6 digits</string>
+    <string name="opt_4_digits">4 digits</string>
+    <string name="opt_password">Letters</string>
+    <string name="password_hint">At least 4 characters</string>
+    <string name="unlock">Unlock</string>
+    <string name="continue_btn">Continue</string>
+    <string name="lock_footer">Kerma asks for the passcode when you open it, and hides names and amounts in notifications. After 3 wrong tries it waits 2 minutes. If you forget the passcode, there is no way to recover it: only a backup can bring your data back.</string>
+    <plurals name="wrong_passcode_left">
+        <item quantity="one">Wrong passcode. %d try left</item>
+        <item quantity="other">Wrong passcode. %d tries left</item>
+    </plurals>
+</resources>

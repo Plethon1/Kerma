@@ -1,0 +1,412 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kerma</string>
+
+    <!-- Tabs -->
+    <string name="tab_overview">Επισκόπηση</string>
+    <string name="tab_owed_to_me">Μου χρωστάνε</string>
+    <string name="tab_i_owe">Χρωστάω</string>
+    <string name="tab_transactions">Κινήσεις</string>
+    <string name="tab_settings">Ρυθμίσεις</string>
+
+    <!-- Overview -->
+    <string name="available_balance">Διαθέσιμο υπόλοιπο</string>
+    <string name="net_position">Καθαρή θέση</string>
+    <string name="net_position_hint">Υπόλοιπο + αναμενόμενα + όσα σου χρωστάνε − όσα χρωστάς</string>
+    <string name="owed_to_me">Μου χρωστάνε</string>
+    <string name="i_owe">Χρωστάω</string>
+    <string name="total_income">Συνολικά έσοδα</string>
+    <string name="total_expenses">Συνολικά έξοδα</string>
+    <string name="quick_owes_me">Μου χρωστά</string>
+    <string name="quick_i_owe">Χρωστάω</string>
+    <string name="quick_txn">Έσοδο/Έξοδο</string>
+    <string name="recent">Πρόσφατα</string>
+    <string name="no_activity">Δεν υπάρχουν καταχωρίσεις ακόμα.</string>
+    <string name="opening_hint">Συμβουλή: όρισε το αρχικό σου υπόλοιπο στις Ρυθμίσεις.</string>
+
+    <!-- People lists -->
+    <string name="outstanding_to_me">Σου οφείλουν</string>
+    <string name="outstanding_i_owe">Οφείλεις ακόμα</string>
+    <string name="you_owe">Χρωστάς %s</string>
+    <string name="search">Αναζήτηση</string>
+    <string name="filter_all">Όλα</string>
+    <string name="filter_active">Ενεργά</string>
+    <string name="filter_partial">Μερικώς</string>
+    <string name="filter_paid">Πληρωμένα</string>
+    <string name="sort_by">Ταξινόμηση: %s</string>
+    <string name="sort_outstanding">Υπόλοιπο</string>
+    <string name="sort_amount">Ποσό</string>
+    <string name="sort_date">Ημερομηνία</string>
+    <string name="empty_owed_title">Κανείς δεν σου χρωστάει ακόμα</string>
+    <string name="empty_i_owe_title">Δεν χρωστάς σε κανέναν</string>
+    <string name="empty_body">Πάτα + για νέα καταχώριση.</string>
+    <string name="empty_filter">Τίποτα εδώ</string>
+
+    <string name="status_settled">Εξοφλήθηκε</string>
+    <string name="status_open">Ανοιχτό</string>
+    <string name="status_partial">Μερικώς εξοφλημένο</string>
+    <string name="status_due_today">Λήγει σήμερα</string>
+    <plurals name="due_in">
+        <item quantity="one">Λήγει σε %d ημέρα</item>
+        <item quantity="other">Λήγει σε %d ημέρες</item>
+    </plurals>
+    <plurals name="overdue_by">
+        <item quantity="one">Καθυστέρηση %d ημέρας</item>
+        <item quantity="other">Καθυστέρηση %d ημερών</item>
+    </plurals>
+    <plurals name="open_items">
+        <item quantity="one">%d ανοιχτό</item>
+        <item quantity="other">%d ανοιχτά</item>
+    </plurals>
+    <plurals name="stat_overdue">
+        <item quantity="one">%d καθυστερεί</item>
+        <item quantity="other">%d καθυστερούν</item>
+    </plurals>
+    <plurals name="stat_due_soon">
+        <item quantity="one">%d λήγει σύντομα</item>
+        <item quantity="other">%d λήγουν σύντομα</item>
+    </plurals>
+    <plurals name="stat_partial">
+        <item quantity="one">%d μερικώς εξοφλημένο</item>
+        <item quantity="other">%d μερικώς εξοφλημένα</item>
+    </plurals>
+
+    <!-- Person -->
+    <string name="balance_they_owe">Σου χρωστάει %s</string>
+    <string name="balance_even">Όλα εξοφλημένα</string>
+    <string name="original_total">Αρχικό</string>
+    <string name="repaid_total">Αποπληρώθηκαν</string>
+    <string name="remaining_total">Υπόλοιπο</string>
+    <string name="reliable">Πληρώνει στην ώρα του</string>
+    <string name="sometimes_late">Καθυστερεί πού και πού</string>
+    <string name="often_late">Καθυστερεί συχνά</string>
+    <string name="history">Ιστορικό</string>
+    <string name="payments">Αποπληρωμές</string>
+    <string name="paid_of">Αποπληρώθηκαν %1$s από %2$s</string>
+    <string name="remaining">Απομένουν %s</string>
+    <string name="due_on">Λήξη %s</string>
+    <string name="untitled">Οφειλή</string>
+    <string name="tag_lent">Δόθηκε από το υπόλοιπο</string>
+    <string name="tag_borrowed">Μπήκε στο υπόλοιπο</string>
+    <string name="rename">Μετονομασία</string>
+    <string name="edit">Επεξεργασία</string>
+    <string name="delete_person_title">Διαγραφή: %s;</string>
+    <string name="delete_person_body">Θα διαγραφούν όλες οι καταχωρίσεις και οι αποπληρωμές αυτού του ατόμου.</string>
+
+    <!-- Debt sheet -->
+    <string name="add_debt">Νέα οφειλή</string>
+    <string name="edit_debt">Επεξεργασία οφειλής</string>
+    <string name="add">Προσθήκη</string>
+    <string name="person_name">Όνομα</string>
+    <string name="creditor_name">Όνομα πιστωτή</string>
+    <string name="direction_they_owe">Μου χρωστάει</string>
+    <string name="direction_i_owe">Χρωστάω</string>
+    <string name="what_for">Περιγραφή</string>
+    <string name="note">Σημείωση</string>
+    <string name="date">Ημερομηνία</string>
+    <string name="due_date">Προθεσμία</string>
+    <string name="no_due_date">Καμία</string>
+    <string name="quick_1w">1 εβδομάδα</string>
+    <string name="quick_2w">2 εβδομάδες</string>
+    <string name="quick_1m">1 μήνας</string>
+    <string name="cash_lent">Έδωσα μετρητά από το υπόλοιπό μου</string>
+    <string name="cash_lent_hint">Ενεργοποίησέ το αν βγήκαν χρήματα από το υπόλοιπό σου (δάνειο). Άφησέ το κλειστό αν σου χρωστάνε για κάτι άλλο, ώστε το υπόλοιπο να μην αλλάξει.</string>
+    <string name="cash_borrowed">Πήρα αυτά τα μετρητά στο υπόλοιπό μου</string>
+    <string name="cash_borrowed_hint">Ενεργοποίησέ το αν δανείστηκες χρήματα και είναι στο υπόλοιπό σου. Άφησέ το κλειστό για απλήρωτους λογαριασμούς ή υπηρεσίες.</string>
+    <string name="error_below_paid">Δεν μπορεί να είναι λιγότερο από όσα έχουν ήδη αποπληρωθεί (%s)</string>
+
+    <!-- Repayments -->
+    <string name="add_payment">Αποπληρωμή</string>
+    <string name="edit_payment">Επεξεργασία αποπληρωμής</string>
+    <string name="mark_settled">Πλήρης εξόφληση</string>
+    <string name="error_overpay">Μέγιστο %s</string>
+    <string name="error_rejected">Δεν αποθηκεύτηκε: το ποσό θα ξεπερνούσε την οφειλή.</string>
+
+    <!-- Transactions -->
+    <string name="income">Έσοδα</string>
+    <string name="expense">Έξοδα</string>
+    <string name="debts_short">Οφειλές</string>
+    <string name="month_net">Καθαρό</string>
+    <string name="repayments_not_income">Οι αποπληρωμές οφειλών αλλάζουν το υπόλοιπο αλλά δεν μετρούν ως έσοδα ή έξοδα.</string>
+    <string name="add_transaction">Νέα κίνηση</string>
+    <string name="edit_transaction">Επεξεργασία κίνησης</string>
+    <string name="category">Κατηγορία</string>
+    <string name="description">Περιγραφή</string>
+    <string name="no_transactions">Καμία κίνηση αυτόν τον μήνα</string>
+    <string name="no_transactions_body">Πάτα + για να προσθέσεις έσοδο ή έξοδο.</string>
+
+    <string name="feed_income">Έσοδο</string>
+    <string name="feed_expense">Έξοδο</string>
+    <string name="feed_repaid_to_me">Είσπραξη αποπληρωμής</string>
+    <string name="feed_i_repaid">Πληρωμή οφειλής</string>
+    <string name="feed_lent">Δάνεισα</string>
+    <string name="feed_borrowed">Δανείστηκα</string>
+    <string name="feed_new_receivable">Σου χρωστάει</string>
+    <string name="feed_new_payable">Χρωστάς</string>
+
+    <string name="cat_salary">Μισθός</string>
+    <string name="cat_freelance">Ελεύθερος επαγγελματίας</string>
+    <string name="cat_business">Επιχείρηση</string>
+    <string name="cat_gift">Δώρο</string>
+    <string name="cat_refund">Επιστροφή χρημάτων</string>
+    <string name="cat_food">Φαγητό &amp; ποτό</string>
+    <string name="cat_groceries">Σούπερ μάρκετ</string>
+    <string name="cat_transport">Μετακινήσεις</string>
+    <string name="cat_housing">Στέγαση</string>
+    <string name="cat_bills">Λογαριασμοί</string>
+    <string name="cat_shopping">Αγορές</string>
+    <string name="cat_health">Υγεία</string>
+    <string name="cat_entertainment">Διασκέδαση</string>
+    <string name="cat_other">Άλλο</string>
+
+    <!-- Common -->
+    <string name="save">Αποθήκευση</string>
+    <string name="cancel">Ακύρωση</string>
+    <string name="delete">Διαγραφή</string>
+    <string name="back">Πίσω</string>
+
+    <!-- Settings -->
+    <string name="money">Χρήματα</string>
+    <string name="opening_balance">Αρχικό υπόλοιπο</string>
+    <string name="opening_balance_hint">Τα μετρητά που είχες πριν αρχίσεις να χρησιμοποιείς την εφαρμογή. Μπορεί να είναι μηδέν ή αρνητικό.</string>
+    <string name="appearance">Εμφάνιση</string>
+    <string name="theme_system">Σύστημα</string>
+    <string name="theme_light">Ανοιχτό</string>
+    <string name="theme_dark">Σκούρο</string>
+    <string name="language">Γλώσσα</string>
+    <string name="lang_system">Γλώσσα συστήματος</string>
+    <string name="backup">Αντίγραφο ασφαλείας</string>
+    <string name="export_backup">Εξαγωγή σε αρχείο</string>
+    <string name="import_backup">Επαναφορά από αρχείο</string>
+    <string name="backup_hint">Τα αντίγραφα αποθηκεύονται μόνο όπου διαλέξεις, ως απλό αρχείο ή προστατευμένα με κωδικό. Η επαναφορά αντικαθιστά όλα τα δεδομένα της εφαρμογής.</string>
+    <string name="import_warning">Η επαναφορά αντικαθιστά όλα τα δεδομένα της εφαρμογής.</string>
+    <string name="restore">Επαναφορά</string>
+    <string name="backup_done">Το αντίγραφο αποθηκεύτηκε</string>
+    <string name="restore_done">Τα δεδομένα επανήλθαν</string>
+    <string name="backup_failed">Κάτι πήγε στραβά. Δεν άλλαξε τίποτα.</string>
+    <string name="privacy_title">Απόρρητο</string>
+    <string name="privacy_body">Το Kerma δεν έχει πρόσβαση στο internet και δεν στέλνει πουθενά τα δεδομένα σου. Ζητά άδεια για ειδοποιήσεις μόνο αν ανοίξεις τις υπενθυμίσεις, και για ονόματα επαφών μόνο αν ανοίξεις τις επαφές. Τα δεδομένα μένουν στον ιδιωτικό χώρο της εφαρμογής σε αυτή τη συσκευή και εξαιρούνται από τα αντίγραφα στο cloud.</string>
+    <string name="contacts_title">Επαφές</string>
+    <string name="contacts_use">Επιλογή ατόμων από τις επαφές</string>
+    <string name="contacts_footer">Κλειστό αρχικά. Όταν είναι ανοιχτό, το Kerma ψάχνει ονόματα στις επαφές σου, μόνο μέσα στο κινητό, την ώρα που προσθέτεις κάποιον. Αποθηκεύεται μόνο το όνομα που διαλέγεις· τίποτε άλλο δεν διαβάζεται, δεν αντιγράφεται και δεν στέλνεται πουθενά.</string>
+    <string name="contacts_off_revokes">Όταν το κλείνεις, η άδεια επιστρέφεται και στο Android.</string>
+    <string name="contacts_blocked">Η πρόσβαση στις επαφές είναι κλειστή για το Kerma. Επίτρεψέ τη στις ρυθμίσεις του Android για να διαλέγεις άτομα από τις επαφές.</string>
+    <string name="open_app_settings">Άνοιγμα ρυθμίσεων εφαρμογής</string>
+    <string name="contacts_pick">Επιλογή από τις επαφές</string>
+
+    <!-- v2.1: quick add, undo, reminders -->
+    <string name="more_options">Περισσότερες επιλογές</string>
+    <string name="pay_all">Όλα %s</string>
+    <string name="pay_half">Μισά %s</string>
+    <string name="undo">Αναίρεση</string>
+    <string name="undo_debt_deleted">Η οφειλή διαγράφηκε</string>
+    <string name="undo_payment_deleted">Η αποπληρωμή διαγράφηκε</string>
+    <string name="undo_person_deleted">Αφαιρέθηκε</string>
+    <string name="undo_settled">Σημειώθηκε ως εξοφλημένο</string>
+    <string name="undo_txn_deleted">Η κίνηση διαγράφηκε</string>
+    <string name="swipe_hint">Σύρε δεξιά για εξόφληση, αριστερά για διαγραφή.</string>
+    <string name="send_reminder">Αποστολή υπενθύμισης</string>
+    <string name="reminder_text">Γεια σου %1$s! Μια φιλική υπενθύμιση για %2$s:</string>
+    <string name="reminder_thanks">Ευχαριστώ! 🙂</string>
+    <string-array name="quick_descriptions">
+        <item>Καφές</item>
+        <item>Φαγητό</item>
+        <item>Ποτά</item>
+        <item>Ταξί</item>
+        <item>Σούπερ μάρκετ</item>
+        <item>Εισιτήρια</item>
+        <item>Ενοίκιο</item>
+        <item>Δάνειο</item>
+    </string-array>
+
+    <!-- v2.2 -->
+    <string name="today">Σήμερα</string>
+    <string name="yesterday">Χθες</string>
+    <string name="tomorrow">Αύριο</string>
+    <plurals name="in_days">
+        <item quantity="one">σε %d ημέρα</item>
+        <item quantity="other">σε %d ημέρες</item>
+    </plurals>
+    <string name="scheduled">Προγραμματισμένο</string>
+    <string name="upcoming">Επερχόμενα</string>
+    <string name="incoming_amount">%s αναμένονται</string>
+    <string name="scheduled_amount">%s προς πληρωμή</string>
+    <string name="plus_scheduled">+ %s προγραμματισμένα</string>
+    <string name="spending_by_category">Έξοδα ανά κατηγορία</string>
+    <string name="custom_category">Δική μου</string>
+    <string name="category_name">Όνομα κατηγορίας</string>
+    <string name="scheduled_income_hint">Μελλοντική ημερομηνία: εμφανίζεται ως αναμενόμενο και μπαίνει στο υπόλοιπο στις %s.</string>
+    <string name="scheduled_expense_hint">Μελλοντική ημερομηνία: εμφανίζεται ως προγραμματισμένο και αφαιρείται από το υπόλοιπο στις %s.</string>
+    <string name="feedback">Ήχοι &amp; δόνηση</string>
+    <string name="sounds">Ήχοι</string>
+    <string name="haptics">Δόνηση αφής</string>
+    <string name="sounds_hint">Οι ήχοι παίζουν στην ένταση πολυμέσων. Ρύθμισέ τους με τα πλήκτρα έντασης.</string>
+
+    <!-- v2.3 -->
+    <string name="tagline">Ποιος χρωστάει τι, με μια ματιά.</string>
+    <string name="notifications">Ειδοποιήσεις</string>
+    <string name="reminders">Καθημερινές υπενθυμίσεις</string>
+    <string name="reminder_time">Ώρα</string>
+    <string name="reminders_hint">Ένας ήσυχος έλεγχος τη μέρα για οφειλές που λήγουν, καθυστερήσεις και προγραμματισμένα ποσά. Κλειστό από προεπιλογή και τίποτα δεν φεύγει από το κινητό σου.</string>
+    <string name="notifications_blocked">Οι ειδοποιήσεις είναι κλειστές για το Kerma. Επίτρεψέ τες στις ρυθμίσεις Android για να λαμβάνεις υπενθυμίσεις.</string>
+    <string name="open_notification_settings">Άνοιγμα ρυθμίσεων ειδοποιήσεων</string>
+    <string name="test_sound">Δοκιμαστικός ήχος</string>
+    <string name="sounds_paused_silent">Το κινητό είναι σε σίγαση ή δόνηση, γι\' αυτό οι ήχοι είναι σε παύση. Άνοιξε τον ήχο κλήσης για να τους ακούς.</string>
+    <string name="sounds_media_muted">Η ένταση πολυμέσων είναι στο μηδέν. Ανέβασέ τη με τα πλήκτρα έντασης για να ακούς τους ήχους.</string>
+    <string name="main_currency">Νόμισμα</string>
+    <string name="repeat">Επανάληψη</string>
+    <string name="repeat_never">Ποτέ</string>
+    <string name="repeat_weekly">Εβδομαδιαία</string>
+    <string name="repeat_monthly">Μηνιαία</string>
+    <string name="repeat_yearly">Ετήσια</string>
+    <string name="repeat_hint">Το επόμενο προστίθεται στην ημερομηνία του και φαίνεται στα Επερχόμενα. Διάγραψε το επερχόμενο για να σταματήσει.</string>
+    <string name="skip">Παράλειψη</string>
+    <string name="get_started">Ξεκίνα</string>
+    <string name="welcome_title">Καλώς ήρθες στο Kerma</string>
+    <string name="welcome_point_debts">Ποιος σου χρωστάει και τι χρωστάς</string>
+    <string name="welcome_point_money">Έσοδα, έξοδα και ό,τι έρχεται</string>
+    <string name="welcome_point_private">Ιδιωτικό: χωρίς λογαριασμό, internet ή διαφημίσεις</string>
+    <string name="welcome_balance">Πόσα χρήματα έχεις αυτή τη στιγμή;</string>
+    <string name="notif_channel">Υπενθυμίσεις</string>
+    <string name="notif_owed_today">%1$s σου χρωστάει %2$s, λήγει σήμερα</string>
+    <string name="notif_i_owe_today">Χρωστάς στον/στην %1$s %2$s, λήγει σήμερα</string>
+    <string name="notif_i_owe_tomorrow">Χρωστάς στον/στην %1$s %2$s, λήγει αύριο</string>
+    <string name="notif_income_today">%1$s: %2$s μπαίνουν στο υπόλοιπο σήμερα</string>
+    <string name="notif_expense_today">%1$s: %2$s βγαίνουν από το υπόλοιπο σήμερα</string>
+    <plurals name="notif_owed_late">
+        <item quantity="one">%1$s καθυστερεί %3$d ημέρα με %2$s</item>
+        <item quantity="other">%1$s καθυστερεί %3$d ημέρες με %2$s</item>
+    </plurals>
+    <plurals name="notif_i_owe_late">
+        <item quantity="one">Καθυστερείς %3$d ημέρα να δώσεις %2$s στον/στην %1$s</item>
+        <item quantity="other">Καθυστερείς %3$d ημέρες να δώσεις %2$s στον/στην %1$s</item>
+    </plurals>
+    <plurals name="notif_title_many">
+        <item quantity="one">%d υπενθύμιση</item>
+        <item quantity="other">%d υπενθυμίσεις</item>
+    </plurals>
+
+    <!-- v2.3.1 -->
+    <string name="discard_title">Απόρριψη καταχώρισης;</string>
+    <string name="discard">Απόρριψη</string>
+    <string name="choose_language">Διάλεξε γλώσσα</string>
+    <string name="send_test_reminder">Δοκιμαστική υπενθύμιση</string>
+    <string name="notif_test_title">Οι υπενθυμίσεις είναι ενεργές</string>
+    <string name="notif_test_body">Το Kerma θα ελέγχει κάθε μέρα στις %s και θα σε ειδοποιεί μόνο όταν κάτι σε χρειάζεται.</string>
+
+    <!-- v2.3.2 -->
+    <string name="sounds_respect_silent">Σίγαση όταν το κινητό είναι αθόρυβο</string>
+    <string name="reminder_time_custom">Άλλη ώρα…</string>
+    <string name="reminder_time_title">Ώρα υπενθύμισης</string>
+    <!-- v2.4 -->
+    <string name="balance_title">Υπόλοιπο</string>
+    <string name="balance_details">Λεπτομέρειες υπολοίπου</string>
+    <string name="period_1m">1Μ</string>
+    <string name="period_3m">3Μ</string>
+    <string name="period_1y">1Ε</string>
+    <string name="change_since">από %s</string>
+    <string name="balance_how">Πώς άλλαξε το υπόλοιπό σου</string>
+    <string name="balance_on">Υπόλοιπο στις %s</string>
+    <string name="balance_now">Υπόλοιπο σήμερα</string>
+    <string name="balance_footer">Μετράνε μόνο τα χρήματα που κινήθηκαν πραγματικά. Οι προγραμματισμένες κινήσεις μετράνε από την ημέρα τους και τα χρέη χωρίς ανταλλαγή χρημάτων δεν το αλλάζουν.</string>
+    <string name="flow_lent">Δάνεισες</string>
+    <string name="flow_repaid_to_me">Σου επέστρεψαν</string>
+    <string name="flow_borrowed">Δανείστηκες</string>
+    <string name="flow_i_repaid">Επέστρεψες</string>
+    <string name="income_by_category">Έσοδα ανά κατηγορία</string>
+    <string name="other_categories">Άλλα</string>
+    <string name="lending_now">Δανεικά αυτή τη στιγμή</string>
+    <string name="lending_footer">Ό,τι είναι ακόμη ανοιχτό με άλλους, μαζί και τα χρέη χωρίς ανταλλαγή χρημάτων.</string>
+    <string name="balance_no_moves">Δεν κινήθηκαν χρήματα σε αυτή την περίοδο.</string>
+    <string name="remind_me">Υπενθύμιση</string>
+    <string name="lead_0">Την ίδια μέρα</string>
+    <string name="lead_1">1 μέρα πριν</string>
+    <string name="lead_3">3 μέρες πριν</string>
+    <string name="lead_7">Μία εβδομάδα πριν</string>
+    <string name="rem_deadlines">Προθεσμίες χρεών</string>
+    <string name="rem_money">Προγραμματισμένες &amp; επαναλαμβανόμενες πληρωμές</string>
+    <string name="rem_late">Καθυστερημένες πληρωμές</string>
+    <string name="notif_owed_tomorrow">%1$s σου χρωστάει %2$s, λήγει αύριο</string>
+    <string name="notif_income_tomorrow">%1$s: %2$s μπαίνουν αύριο</string>
+    <string name="notif_expense_tomorrow">%1$s: %2$s πληρώνονται αύριο</string>
+    <plurals name="notif_owed_in">
+        <item quantity="one">%1$s σου χρωστάει %2$s, λήγει σε %3$d μέρα</item>
+        <item quantity="other">%1$s σου χρωστάει %2$s, λήγει σε %3$d μέρες</item>
+    </plurals>
+    <plurals name="notif_i_owe_in">
+        <item quantity="one">Χρωστάς στον/στην %1$s %2$s, λήγει σε %3$d μέρα</item>
+        <item quantity="other">Χρωστάς στον/στην %1$s %2$s, λήγει σε %3$d μέρες</item>
+    </plurals>
+    <plurals name="notif_income_in">
+        <item quantity="one">%1$s: %2$s μπαίνουν σε %3$d μέρα</item>
+        <item quantity="other">%1$s: %2$s μπαίνουν σε %3$d μέρες</item>
+    </plurals>
+    <plurals name="notif_expense_in">
+        <item quantity="one">%1$s: %2$s πληρώνονται σε %3$d μέρα</item>
+        <item quantity="other">%1$s: %2$s πληρώνονται σε %3$d μέρες</item>
+    </plurals>
+    <!-- v2.4.1 -->
+    <string name="lending_month">Δανεικά αυτόν τον μήνα</string>
+    <string name="lent_not_expense">Δεν είναι έξοδο: θα σου επιστραφούν</string>
+    <string name="borrowed_not_income">Δεν είναι έσοδο: θα τα επιστρέψεις</string>
+    <string name="balance_change_month">Μεταβολή υπολοίπου</string>
+    <string name="see_lending_entries">Δείξε αυτές τις κινήσεις</string>
+    <string name="lending_footer_month">Τα δανεικά βάζουν και βγάζουν χρήματα από το υπόλοιπό σου, αλλά δεν μετράνε ποτέ ως έξοδα ή έσοδα.</string>
+    <!-- v2.5 -->
+    <string name="security_title">Απόρρητο &amp; ασφάλεια</string>
+    <string name="passcode_lock">Κλείδωμα με κωδικό</string>
+    <string name="change_passcode">Αλλαγή κωδικού</string>
+    <string name="unlock_biometric">Ξεκλείδωμα με δακτυλικό αποτύπωμα</string>
+    <string name="lock_after">Ζήτα τον κωδικό</string>
+    <string name="lock_now">Αμέσως</string>
+    <string name="lock_1m">1 λεπτό</string>
+    <string name="lock_5m">5 λεπτά</string>
+    <string name="ok">OK</string>
+    <string name="locked_out_title">Το Kerma δεν μπορεί να ανοίξει τα δεδομένα σου</string>
+    <string name="locked_out_msg">Αυτά τα δεδομένα κρυπτογραφήθηκαν από παλαιότερη δοκιμαστική έκδοση και δεν ανοίγουν πια. Διάγραψέ τα για να ξεκινήσεις από την αρχή και μετά επανάφερε ένα αντίγραφο ασφαλείας.</string>
+    <string name="erase_and_restart">Διαγραφή και νέα αρχή</string>
+    <string name="choose_passcode">Διάλεξε κωδικό</string>
+    <string name="repeat_passcode">Πληκτρολόγησέ τον ξανά</string>
+    <string name="current_passcode">Πληκτρολόγησε τον τωρινό κωδικό</string>
+    <string name="enter_passcode">Πληκτρολόγησε τον κωδικό</string>
+    <string name="passcodes_differ">Οι κωδικοί δεν ταιριάζουν. Δοκίμασε ξανά.</string>
+    <string name="wrong_passcode">Λάθος κωδικός</string>
+    <string name="try_again_in">Πολλές προσπάθειες. Δοκίμασε ξανά σε %s</string>
+    <string name="unlock_title">Ξεκλείδωμα Kerma</string>
+    <string name="use_passcode">Χρήση κωδικού</string>
+    <string name="backup_password_title">Προστασία με κωδικό πρόσβασης;</string>
+    <string name="backup_password_msg">Προαιρετικό. Με κωδικό πρόσβασης, κανείς δεν μπορεί να ανοίξει το αρχείο χωρίς αυτόν. Φύλαξέ τον καλά: δεν ανακτάται.</string>
+    <string name="password">Κωδικός πρόσβασης</string>
+    <string name="repeat_password">Επανάληψη κωδικού</string>
+    <string name="passwords_differ">Οι κωδικοί δεν ταιριάζουν.</string>
+    <string name="export_plain">Εξαγωγή χωρίς κωδικό</string>
+    <string name="export_protected">Εξαγωγή με κωδικό</string>
+    <string name="restore_password_title">Αντίγραφο με κωδικό</string>
+    <string name="restore_password_msg">Πληκτρολόγησε τον κωδικό που έβαλες κατά την εξαγωγή.</string>
+    <string name="wrong_password">Λάθος κωδικός. Δοκίμασε ξανά.</string>
+    <string name="erase_all">Διαγραφή όλων των δεδομένων</string>
+    <string name="erase_footer">Διαγράφει όλα όσα κρατά το Kerma σε αυτό το κινητό. Εξάγαγε πρώτα αντίγραφο ασφαλείας αν ίσως το χρειαστείς.</string>
+    <string name="erase_title">Διαγραφή όλων των δεδομένων;</string>
+    <string name="erase_msg">Διαγράφονται όλα τα άτομα, οι οφειλές, οι κινήσεις, οι ρυθμίσεις και ο κωδικός σου από αυτό το κινητό. Δεν αναιρείται.</string>
+    <string name="erase_next">Διαγραφή</string>
+    <string name="erase_confirm_title">Είσαι σίγουρος;</string>
+    <string name="erase_confirm_msg">Όλα τα δεδομένα του Kerma θα διαγραφούν τώρα.</string>
+    <string name="erase_go">Διαγραφή όλων</string>
+    <plurals name="notif_private">
+        <item quantity="one">Κάτι χρειάζεται την προσοχή σου</item>
+        <item quantity="other">%d πράγματα χρειάζονται την προσοχή σου</item>
+    </plurals>
+    <!-- v2.5.1 -->
+    <string name="passcode_no_recovery">Αν τον ξεχάσεις, δεν ανακτάται. Μόνο ένα αντίγραφο ασφαλείας μπορεί να φέρει πίσω τα δεδομένα σου.</string>
+    <string name="opt_6_digits">6 ψηφία</string>
+    <string name="opt_4_digits">4 ψηφία</string>
+    <string name="opt_password">Γράμματα</string>
+    <string name="password_hint">Τουλάχιστον 4 χαρακτήρες</string>
+    <string name="unlock">Ξεκλείδωμα</string>
+    <string name="continue_btn">Συνέχεια</string>
+    <string name="lock_footer">Το Kerma ζητά τον κωδικό όταν το ανοίγεις και κρύβει ονόματα και ποσά στις ειδοποιήσεις. Μετά από 3 λάθος προσπάθειες περιμένει 2 λεπτά. Αν ξεχάσεις τον κωδικό, δεν υπάρχει τρόπος ανάκτησης: μόνο ένα αντίγραφο ασφαλείας μπορεί να φέρει πίσω τα δεδομένα σου.</string>
+    <plurals name="wrong_passcode_left">
+        <item quantity="one">Λάθος κωδικός. Απομένει %d προσπάθεια</item>
+        <item quantity="other">Λάθος κωδικός. Απομένουν %d προσπάθειες</item>
+    </plurals>
+</resources>

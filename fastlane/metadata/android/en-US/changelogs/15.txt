@@ -1,0 +1,7 @@
+• Optional lock with a PIN or a passphrase, and fingerprint unlock
+• Password-protected backups and Erase all data
+• Red dot when lent or borrowed money is past its deadline
+• Optional: pick people from your contacts (names only, off by default)
+• Lending has its own section, apart from spending
+• Tap your balance for a chart, categories and full history
+• New clean logo and a polished, consistent look in light and dark

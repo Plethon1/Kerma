@@ -1,0 +1,36 @@
+Kerma keeps track of money between you and the people around you, plus your own income and spending. Everything stays on your phone.
+
+<b>Who owes you, and what you owe</b>
+<ul>
+<li>Add a debt in seconds with the number pad, then record partial or full repayments</li>
+<li>Clear colours show who pays on time, and a red dot marks anything past its deadline</li>
+<li>Swipe to settle, undo anything, and send a friendly reminder through any messaging app</li>
+<li>Optional: pick people from your contacts (off until you turn it on; only the name you choose is saved)</li>
+</ul>
+
+<b>Your own money</b>
+<ul>
+<li>Income and expenses with categories, including ones you type yourself</li>
+<li>Future-dated entries stay "incoming" or "outgoing" until their day comes</li>
+<li>Repeating salary, rent and bills: weekly, monthly or yearly</li>
+<li>Tap your balance for a chart you can scrub, how it changed, spending by category and the full history</li>
+</ul>
+
+<b>Reminders that respect you</b>
+<ul>
+<li>Off until you turn them on, at the time you choose</li>
+<li>On the day, 1 day, 3 days or a week before</li>
+<li>Debt deadlines, scheduled and repeating payments, late payments: each with its own switch</li>
+</ul>
+
+<b>Private by design</b>
+<ul>
+<li>No internet permission, no ads, no analytics, no account</li>
+<li>Optional lock with a PIN or a passphrase, and fingerprint unlock</li>
+<li>Password-protected backups, and "Erase all data" when you need it</li>
+<li>No cloud backup: export and import your own backup file</li>
+<li>Amounts are stored as exact cents, never rounded</li>
+<li>24 currencies, 14 languages, light and dark mode</li>
+</ul>
+
+Permissions: notifications (only asked when you turn reminders on), run at startup (so reminders keep working after a restart), fingerprint (only if you turn on fingerprint unlock) and contacts (only asked when you turn Contacts on; names only).
