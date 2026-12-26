@@ -18,7 +18,7 @@ fail() { printf '\n\033[1;31m!! %s\033[0m\n' "$1"; exit 1; }
 
 # 1. System packages
 say "Checking system packages"
-sudo apt-get install -y -qq openjdk-21-jdk-headless unzip wget qrencode >/dev/null
+sudo apt-get install -y -qq openjdk-21-jdk-headless unzip wget qrencode python3 >/dev/null
 
 # 2. Android SDK
 if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
@@ -32,6 +32,31 @@ if [ ! -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
   rm /tmp/cmdtools.zip
 fi
 export ANDROID_HOME="$SDK"
+# Always build with the Java 21 installed above, even if another Java is the system default
+J21=$(ls -d /usr/lib/jvm/java-21-openjdk-* 2>/dev/null | head -1 || true)
+if [ -n "$J21" ]; then export JAVA_HOME="$J21"; export PATH="$J21/bin:$PATH"; fi
+echo "Java: $(java -version 2>&1 | head -1)   Memory: $(free -h | awk '/^Mem:/{print $2" total, "$7" free"}')"
+
+# Gradle output goes to a log; on failure the reason is shown instead of a wall of text
+LOG="$HOME/kerma-build.log"
+: > "$LOG"
+gradle_step() {
+  local what="$1"; shift
+  if ! ./gradlew "$@" >>"$LOG" 2>&1; then
+    echo
+    if grep -q "What went wrong" "$LOG"; then sed -n '/What went wrong/,/^\* Try/p' "$LOG" | head -30; else tail -30 "$LOG"; fi
+    # name any unit test that really failed
+    python3 - <<'PY' 2>/dev/null || true
+import glob, xml.etree.ElementTree as ET
+for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+    for tc in ET.parse(p).getroot().iter('testcase'):
+        for f in tc:
+            if f.tag in ('failure', 'error'):
+                print('FAILED TEST:', tc.get('classname', '').split('.')[-1], tc.get('name'), '-', (f.get('message') or '')[:200])
+PY
+    fail "$what. Full log: $LOG"
+  fi
+}
 if [ ! -d "$SDK/platforms/android-35" ] || [ ! -d "$BT" ]; then
   say "Downloading Android 15 SDK (one time)"
   yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
@@ -54,8 +79,8 @@ echo "sdk.dir=$SDK" > local.properties
 rm -f app/src/main/java/app/owed/ui/HomeScreen.kt
 
 # 4. Unit tests (accounting, money parsing) then the APK
-say "Running unit tests"
-./gradlew testDebugUnitTest -q || fail "Unit tests failed. Report: app/build/reports/tests/testDebugUnitTest/index.html"
+say "Running unit tests (the first time also downloads the build tools, which takes a while)"
+gradle_step "The build stopped while compiling or testing" testDebugUnitTest
 echo "All unit tests passed."
 
 say "Checking the database upgrade path"
@@ -79,12 +104,12 @@ if [ "$MODE" = "release" ]; then
   fi
   say "Building the signed release APK"
   rm -rf app/build/outputs/apk/release
-  ./gradlew --no-daemon -q assembleRelease || fail "Release build failed (wrong password?)."
+  gradle_step "Release build failed (a wrong password shows as 'password was incorrect' above)" --no-daemon assembleRelease
   APK=app/build/outputs/apk/release/app-release.apk
   [ -f "$APK" ] || fail "No signed APK was made. Check keystore.properties."
 else
   say "Building the APK"
-  ./gradlew assembleDebug -q
+  gradle_step "The APK build failed" assembleDebug
   APK=app/build/outputs/apk/debug/app-debug.apk
 fi
 
