@@ -68,6 +68,11 @@ Requirements: JDK 17 and the Android SDK (platform 35, build-tools 35.0.0).
 python3 tools/check_migrations.py  # upgrades a real v1 database and compares it with Room's schema
 ```
 On Debian or Ubuntu, `bash make-apk.sh` installs everything needed, runs the checks and builds the Dev APK.
+`bash make-apk.sh release` builds the APK signed with the developer's own key, as published on GitHub Releases.
+
+## Install
+- **Obtainium:** add `https://github.com/Plethon1/kerma` and it installs and updates Kerma from GitHub Releases.
+- **Directly:** download the APK from [Releases](https://github.com/Plethon1/kerma/releases).
 
 ## How Kerma is made
 Kerma is designed, directed and tested by Plethon. Most of the code was written with an AI assistant (Claude, by Anthropic).

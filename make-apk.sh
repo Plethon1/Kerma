@@ -2,8 +2,13 @@
 # Kerma: run the tests, build the APK, and check its permissions.
 # Usage:  bash make-apk.sh          -> builds ~/Kerma-Dev.apk
 #         bash make-apk.sh share    -> also serves it on your Wi-Fi with a QR code
+#         bash make-apk.sh release  -> builds ~/Kerma-<version>.apk signed with YOUR key, for GitHub Releases
+#                                      (the first time it creates the key in ~/kerma-keys; back that folder up offline)
 set -euo pipefail
 cd "$(dirname "$0")"
+MODE="${1:-}"
+KEYDIR="$HOME/kerma-keys"
+KEY="$KEYDIR/kerma-release.jks"
 
 SDK="$HOME/Android/Sdk"
 GRADLE_VER=8.9
@@ -56,9 +61,32 @@ echo "All unit tests passed."
 say "Checking the database upgrade path"
 python3 tools/check_migrations.py || fail "Database upgrade check failed."
 
-say "Building the APK"
-./gradlew assembleDebug -q
-APK=app/build/outputs/apk/debug/app-debug.apk
+if [ "$MODE" = "release" ]; then
+  # Your signing key: made once, never overwritten, kept outside the project and never uploaded.
+  if [ ! -f "$KEY" ]; then
+    say "Creating your signing key (one time)"
+    echo "Choose a strong password and keep it safe. Without this key and password you can never update the app."
+    mkdir -p "$KEYDIR" && chmod 700 "$KEYDIR"
+    # Only the name Plethon goes into the certificate (it is public inside every APK): no city, country or real name.
+    keytool -genkeypair -keystore "$KEY" -alias kerma -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Plethon"
+    chmod 600 "$KEY"
+    say "Key created: $KEY  ->  copy the kerma-keys folder to a USB stick now and keep it offline"
+  fi
+  [ -f keystore.properties ] || printf 'storeFile=%s\nkeyAlias=kerma\n' "$KEY" > keystore.properties
+  if [ -z "${KERMA_KEY_PASSWORD:-}" ] && ! grep -q '^storePassword=' keystore.properties; then
+    read -rsp "Key password: " KERMA_KEY_PASSWORD; echo
+    export KERMA_KEY_PASSWORD
+  fi
+  say "Building the signed release APK"
+  rm -rf app/build/outputs/apk/release
+  ./gradlew --no-daemon -q assembleRelease || fail "Release build failed (wrong password?)."
+  APK=app/build/outputs/apk/release/app-release.apk
+  [ -f "$APK" ] || fail "No signed APK was made. Check keystore.properties."
+else
+  say "Building the APK"
+  ./gradlew assembleDebug -q
+  APK=app/build/outputs/apk/debug/app-debug.apk
+fi
 
 # 5. Privacy audit of the final merged manifest inside the APK
 say "Privacy audit"
@@ -69,7 +97,7 @@ A = '{http://schemas.android.com/apk/res/android}'
 root = ET.parse(sys.argv[1]).getroot()
 perms = [e.get(A + 'name') for e in root.iter()
          if e.tag in ('uses-permission', 'uses-permission-sdk-23', 'permission')]
-# Only the two used by the optional reminders (off by default) are allowed.
+# Only the four used by optional features (all off by default) are allowed.
 allowed = {'android.permission.POST_NOTIFICATIONS', 'android.permission.RECEIVE_BOOT_COMPLETED', 'android.permission.USE_BIOMETRIC',
            'android.permission.READ_CONTACTS'}
 print('Permissions:      ', ', '.join(perms) if perms else 'NONE')
@@ -83,6 +111,14 @@ sys.exit(1 if unexpected else 0)
 PY
 
 VER=$("$BT/aapt2" dump badging "$APK" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+if [ "$MODE" = "release" ]; then
+  "$BT/apksigner" verify "$APK" || fail "The APK signature did not verify."
+  echo "Signed by:         $("$BT/apksigner" verify --print-certs "$APK" | sed -n 's/.*certificate DN: //p' | head -1)"
+  echo "Key fingerprint:   $("$BT/apksigner" verify --print-certs "$APK" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+  cp "$APK" "$HOME/Kerma-$VER.apk"
+  say "Done: $HOME/Kerma-$VER.apk  ->  attach it to the v$VER release on GitHub"
+  exit 0
+fi
 cp "$APK" "$HOME/Kerma-Dev.apk"
 say "Done: $HOME/Kerma-Dev.apk  (version $VER)"
 

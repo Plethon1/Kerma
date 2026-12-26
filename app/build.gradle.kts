@@ -33,9 +33,10 @@ android {
         if (keystoreProps.getProperty("storeFile") != null) {
             create("release") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
+                // The password can stay out of every file: make-apk.sh asks for it and passes it in KERMA_KEY_PASSWORD.
+                storePassword = keystoreProps.getProperty("storePassword") ?: System.getenv("KERMA_KEY_PASSWORD")
                 keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                keyPassword = keystoreProps.getProperty("keyPassword") ?: System.getenv("KERMA_KEY_PASSWORD")
             }
         }
     }
