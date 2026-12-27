@@ -12,7 +12,15 @@ data class Person(
     val name: String,
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis(),
+    /** Added in DB v6. Which book this person belongs to: [Book.PERSONAL] or [Book.BUSINESS]. */
+    @ColumnInfo(defaultValue = "0") val book: Int = Book.PERSONAL,
 )
+
+/** Separate books, so personal and business money never mix (added in DB v6). */
+object Book {
+    const val PERSONAL = 0
+    const val BUSINESS = 1
+}
 
 @Entity(
     tableName = "debts",
@@ -44,7 +52,24 @@ data class Debt(
      * false = no cash moved (e.g. they owe me for a service), so the balance is untouched.
      */
     @ColumnInfo(defaultValue = "0") val cashMoved: Boolean = false,
+    /** Added in DB v4. Repeating debt (e.g. monthly rent to a friend), same code as [Txn.repeat]. */
+    @ColumnInfo(defaultValue = "0") val repeat: Int = 0,
+    /** Added in DB v4. Keep reminding every N days (1, 7 or 30) until it is settled; 0 = off. */
+    @ColumnInfo(defaultValue = "0") val remindEvery: Int = 0,
+    /**
+     * Added in DB v5. This debt's deadline reminder: [RemindLead.SETTINGS] follows Settings,
+     * [RemindLead.OFF] never reminds, 0/1/3/7 = that many days before (and on the day).
+     */
+    @ColumnInfo(defaultValue = "-1") val remindLead: Int = RemindLead.SETTINGS,
+    /** Added in DB v6. Tags or projects, comma separated ("trip, client A"). */
+    @ColumnInfo(defaultValue = "") val tags: String = "",
 )
+
+/** Values for [Debt.remindLead] besides a number of days. */
+object RemindLead {
+    const val SETTINGS = -1
+    const val OFF = -2
+}
 
 @Entity(
     tableName = "payments",
@@ -84,6 +109,10 @@ data class Txn(
      * Only the newest entry of a series carries it; older ones are plain history.
      */
     @ColumnInfo(defaultValue = "0") val repeat: Int = 0,
+    /** Added in DB v6. [Book.PERSONAL] or [Book.BUSINESS]. */
+    @ColumnInfo(defaultValue = "0") val book: Int = Book.PERSONAL,
+    /** Added in DB v6. Tags or projects, comma separated. */
+    @ColumnInfo(defaultValue = "") val tags: String = "",
 ) {
     val isIncome: Boolean get() = kind == INCOME
 

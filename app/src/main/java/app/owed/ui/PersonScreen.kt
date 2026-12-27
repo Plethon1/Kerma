@@ -1,5 +1,11 @@
 package app.owed.ui
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.pluralStringResource
+import app.owed.data.PersonStats
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -75,26 +81,52 @@ fun PersonScreen(
     onDeletePayment: (Payment) -> Unit,
     onDeletePerson: () -> Unit,
     onRename: (String) -> Unit,
+    stats: PersonStats? = null,
+    onOffset: (String) -> Unit = {},
 ) {
     val c = Owed.colors
     var confirmDelete by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
+    var shareMenu by remember { mutableStateOf(false) }
+    var sent by remember { mutableIntStateOf(0) }
     val settled = p.debts.filter { it.status == DebtStatus.SETTLED }
     val ctx = LocalContext.current
-    val reminder = if (p.theyOweMe && p.remaining.isNotEmpty()) reminderText(p) else null
+    // ready-made messages in three tones; you pick, your messaging app sends
+    val reminders = if (p.theyOweMe && p.remaining.isNotEmpty()) listOf(
+        R.string.tone_friendly to reminderText(p, R.string.reminder_text, R.string.reminder_thanks),
+        R.string.tone_polite to reminderText(p, R.string.reminder_polite, R.string.reminder_polite_end),
+        R.string.tone_firm to reminderText(p, R.string.reminder_firm, R.string.reminder_firm_end),
+    ) else emptyList()
 
     Column(Modifier.fillMaxSize()) {
         NavBar(title = "", onBack = onBack) {
             // share · rename · delete in one capsule, add on its own (iOS toolbar grouping)
             ButtonGroup {
-                if (reminder != null) {
-                    GroupButton(ShareIcon, stringResource(R.string.send_reminder)) {
-                        val send = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT, reminder)
+                if (p.open.isNotEmpty()) {
+                    // share: a friendly text reminder, or a clean statement picture
+                    Box {
+                        GroupButton(ShareIcon, stringResource(R.string.share), iconModifier = Modifier.sendAway(sent)) { shareMenu = true }
+                        IosMenu(expanded = shareMenu, onDismiss = { shareMenu = false }) {
+                            reminders.forEach { (tone, text) ->
+                                MenuChoice(stringResource(tone), false) {
+                                    shareMenu = false; sent++
+                                    val send = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, text)
+                                    }
+                                    app.owed.security.AppLock.expectReturn()
+                                    runCatching { ctx.startActivity(Intent.createChooser(send, null)) }.onFailure { app.owed.security.AppLock.cancelReturn() }
+                                }
+                            }
+                            MenuChoice(stringResource(R.string.share_statement), false) {
+                                shareMenu = false; sent++
+                                Statement.share(ctx, p)
+                            }
+                            MenuChoice(stringResource(R.string.statement_pdf), false) {
+                                shareMenu = false; sent++
+                                Statement.sharePdf(ctx, p)
+                            }
                         }
-                        app.owed.security.AppLock.expectReturn()
-                        ctx.startActivity(Intent.createChooser(send, null))
                     }
                 }
                 GroupButton(PencilIcon, stringResource(R.string.rename)) { renaming = true }
@@ -107,6 +139,10 @@ fun PersonScreen(
             contentPadding = WindowInsets.navigationBars.add(WindowInsets(bottom = 24.dp)).asPaddingValues(),
         ) {
             item { Header(p) }
+            item { TipBubble("person", stringResource(R.string.tip_person)) }
+            if (stats != null && (stats.loans > 1 || stats.canOffset)) {
+                item { WithPerson(p, stats, onOffset) }
+            }
             if (p.open.isNotEmpty()) {
                 item { SectionHeader(stringResource(R.string.filter_active)) }
                 items(p.open, key = { it.debt.id }) { d ->
@@ -157,16 +193,16 @@ fun PersonScreen(
 
 /** Friendly reminder text for the share sheet, in the app's language. */
 @Composable
-private fun reminderText(p: PersonUi): String {
+private fun reminderText(p: PersonUi, opening: Int, closing: Int): String {
     val first = p.person.name.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
     val lines = p.open.map { d ->
         val what = d.debt.title.ifBlank { stringResource(R.string.untitled) }
         val due = d.debt.dueDate?.let { " (" + stringResource(R.string.due_on, dateText(it)) + ")" } ?: ""
         "• $what: ${money(d.remaining, d.debt.currency)}$due"
     }
-    return stringResource(R.string.reminder_text, first, moneyAll(p.remaining)) +
+    return stringResource(opening, first, moneyAll(p.remaining)) +
         "\n" + lines.joinToString("\n") +
-        "\n\n" + stringResource(R.string.reminder_thanks)
+        "\n\n" + stringResource(closing)
 }
 
 @Composable
@@ -178,7 +214,7 @@ private fun Header(p: PersonUi) {
         Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Avatar(p.person.name, if (settled) c.gray else tint, size = 84.dp, overdue = p.status == DebtStatus.OVERDUE, ring = c.bg)
+        PersonPhoto(p.person.id, p.person.name, if (settled) c.gray else tint, size = 84.dp, overdue = p.status == DebtStatus.OVERDUE, ring = c.bg)
         Spacer(Modifier.height(12.dp))
         Text(p.person.name, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
@@ -280,6 +316,16 @@ private fun DebtCard(
                 style = MaterialTheme.typography.labelMedium,
                 color = c.secondary,
             )
+            // repeating and "remind until paid" show as small tags
+            val ownLead = d.debt.dueDate != null && d.debt.remindLead != app.owed.data.RemindLead.SETTINGS
+            if (!settled && (d.debt.repeat != 0 || d.debt.remindEvery > 0 || ownLead)) {
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (d.debt.repeat != 0) Pill(repeatLabel(d.debt.repeat), c.blue)
+                    if (ownLead) Pill("🔔 " + stringResource(leadLabel(d.debt.remindLead)), if (d.debt.remindLead == app.owed.data.RemindLead.OFF) c.gray else c.blue)
+                    if (d.debt.remindEvery > 0) Pill(stringResource(remindLabel(d.debt.remindEvery)), c.orange)
+                }
+            }
             if (d.debt.note.isNotBlank()) {
                 Text(d.debt.note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
             }
@@ -333,9 +379,112 @@ private fun DebtCard(
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TintButton(stringResource(R.string.add_payment), c.blue, Modifier.weight(1f)) { onPayment(d) }
-                    TintButton(stringResource(R.string.mark_settled), c.green, Modifier.weight(1f)) { onSettle(d) }
+                    TintButton(stringResource(R.string.mark_settled), c.green, Modifier.weight(1f), confirm = true) { onSettle(d) }
                 }
             }
+        }
+    }
+}
+
+private fun leadLabel(lead: Int): Int = when (lead) {
+    app.owed.data.RemindLead.OFF -> R.string.reminders_muted
+    0 -> R.string.lead_0
+    1 -> R.string.lead_1
+    3 -> R.string.lead_3
+    else -> R.string.lead_7
+}
+
+private fun remindLabel(every: Int): Int = when (every) {
+    1 -> R.string.remind_daily
+    7 -> R.string.remind_weekly
+    else -> R.string.remind_monthly
+}
+
+/** "With Remali": both directions, all time, with habits and a small chart. */
+@Composable
+private fun WithPerson(p: PersonUi, s: PersonStats, onOffset: (String) -> Unit) {
+    val c = Owed.colors
+    SectionHeader(stringResource(R.string.with_person, p.person.name))
+    GroupedCard(sheen = true) {
+        Column(Modifier.padding(16.dp)) {
+            val net = s.net
+            val overall = when {
+                net.isEmpty() -> stringResource(R.string.balance_even)
+                net.values.all { it > 0 } -> stringResource(R.string.balance_they_owe, moneyAll(net))
+                net.values.all { it < 0 } -> stringResource(R.string.you_owe, moneyAll(net.mapValues { -it.value }))
+                else -> moneyAll(net)
+            }
+            Text(stringResource(R.string.overall), style = MaterialTheme.typography.labelMedium, color = c.secondary)
+            RollingText(
+                overall,
+                style = MaterialTheme.typography.titleLarge,
+                color = when {
+                    net.isEmpty() -> c.green
+                    net.values.all { it > 0 } -> c.receivable
+                    net.values.all { it < 0 } -> c.payable
+                    else -> c.label
+                },
+                fontWeight = FontWeight.Bold,
+            )
+            if (s.chart.size >= 2) {
+                Spacer(Modifier.height(12.dp))
+                StepChart(s.chart.map { it.second }, Modifier.fillMaxWidth().height(56.dp))
+            }
+            Spacer(Modifier.height(14.dp))
+            StatLine(stringResource(R.string.stat_lent), moneyAll(s.lent), c.receivable)
+            StatLine(stringResource(R.string.stat_borrowed), moneyAll(s.borrowed), c.payable)
+            StatLine(stringResource(R.string.stat_repaid_to_you), moneyAll(s.repaidToMe), c.label)
+            StatLine(stringResource(R.string.stat_you_repaid), moneyAll(s.repaidByMe), c.label)
+            s.avgDaysToRepay?.let { StatLine(stringResource(R.string.stat_avg_days), pluralStringResource(R.plurals.days_count, it, it), c.label) }
+            if (s.withDeadline > 0) StatLine(stringResource(R.string.stat_on_time), stringResource(R.string.stat_x_of_y, s.onTime, s.withDeadline), if (s.onTime == s.withDeadline) c.green else c.orange)
+            s.longestDelay?.let { StatLine(stringResource(R.string.stat_longest_delay), pluralStringResource(R.plurals.days_count, it, it), c.red) }
+            s.lastActivity?.let { StatLine(stringResource(R.string.stat_last_activity), dateText(millisToEpochDay(it)), c.label) }
+            // You owe each other in the same currency: cancel the smaller side on both sides
+            val cur = s.owedToMe.keys.firstOrNull { (s.iOwe[it] ?: 0) > 0 }
+            if (cur != null) {
+                Spacer(Modifier.height(14.dp))
+                TintButton(stringResource(R.string.offset_button), c.blue, Modifier.fillMaxWidth(), confirm = true) { onOffset(cur) }
+                Text(
+                    stringResource(R.string.offset_hint, money(minOf(s.owedToMe[cur] ?: 0, s.iOwe[cur] ?: 0), cur)),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = c.secondary,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatLine(label: String, value: String, color: Color) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = Owed.colors.secondary, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = color, textAlign = TextAlign.End)
+    }
+}
+
+/** What they owed you over time, as honest steps (balances change on the day something happens). */
+@Composable
+private fun StepChart(values: List<Long>, modifier: Modifier) {
+    val c = Owed.colors
+    val reveal = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(values) { reveal.snapTo(0f); reveal.animateTo(1f, androidx.compose.animation.core.tween(700)) }
+    androidx.compose.foundation.Canvas(modifier) {
+        val lo = minOf(0L, values.min()).toFloat()
+        val hi = maxOf(0L, values.max()).toFloat().let { if (it == lo) lo + 1 else it }
+        fun y(v: Long) = size.height - (v - lo) / (hi - lo) * size.height
+        val step = size.width / (values.size - 1).coerceAtLeast(1)
+        val path = androidx.compose.ui.graphics.Path()
+        values.forEachIndexed { i, v ->
+            val x = i * step
+            if (i == 0) path.moveTo(x, y(v)) else { path.lineTo(x, y(values[i - 1])); path.lineTo(x, y(v)) }
+        }
+        path.lineTo(size.width, y(values.last()))
+        val zero = y(0)
+        drawLine(c.separator, androidx.compose.ui.geometry.Offset(0f, zero), androidx.compose.ui.geometry.Offset(size.width, zero), strokeWidth = 1f)
+        val tint = if (values.last() >= 0) c.receivable else c.payable
+        clipRect(right = size.width * reveal.value) {
+            drawPath(path, tint, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
         }
     }
 }

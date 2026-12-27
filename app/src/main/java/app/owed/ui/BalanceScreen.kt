@@ -117,7 +117,7 @@ fun BalanceScreen(state: AppState, onBack: () -> Unit, onFeedClick: (FeedItem) -
     val payable = state.summary.payable[currency] ?: 0L
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    Column(Modifier.fillMaxSize().background(c.bg)) {
+    Column(Modifier.fillMaxSize().kermaPage(c)) {
         NavBar(title = stringResource(R.string.balance_title), onBack = onBack)
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 16.dp),

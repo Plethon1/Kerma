@@ -24,8 +24,8 @@ android {
         applicationId = "io.github.plethon1.kerma"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "2.5.5"
+        versionCode = 16
+        versionName = "2.6.0"
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 

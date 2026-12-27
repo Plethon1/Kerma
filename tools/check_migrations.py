@@ -40,7 +40,14 @@ migrations = []
 for m in re.finditer(r"Migration\((\d+),\s*(\d+)\)\s*\{(.*?)\n        \}", KT, re.S):
     stmts = []
     for call in re.findall(r"db\.execSQL\((.*?)\)\s*\n", m.group(3), re.S):
+        if call.strip() == "it":
+            continue
         stmts.append("".join(re.findall(r'"((?:[^"\\]|\\.)*)"', call)))
+    # lists of statements run with `LIST.forEach { db.execSQL(it) }`
+    for name in re.findall(r"(\w+)\.forEach \{ db\.execSQL\(it\) \}", m.group(3)):
+        lst = re.search(name + r": List<String> = listOf\((.*?)\n\)", KT, re.S)
+        assert lst, f"list {name} not found"
+        stmts += [x.encode().decode("unicode_escape") if "\\" in x else x for x in re.findall(r'"((?:[^"\\]|\\.)*)"', lst.group(1))]
     migrations.append((int(m.group(1)), int(m.group(2)), stmts))
 migrations.sort()
 assert migrations and migrations[0][0] == 1, "no migrations found"

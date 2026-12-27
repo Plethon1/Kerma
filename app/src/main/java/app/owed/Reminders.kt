@@ -38,13 +38,67 @@ object Reminders {
     private const val KEY_DEADLINES = "reminder_deadlines"
     private const val KEY_MONEY = "reminder_money"
     private const val KEY_LATE = "reminder_late"
-    private const val CHANNEL = "reminders"
+    private const val KEY_SOUND = "reminder_sound"
+    private const val CHANNEL = "reminders"              // the phone's default notification sound
+    private const val CHANNEL_COIN = "reminders_coin"    // Kerma's coin chime
+    private const val CHANNEL_SILENT = "reminders_silent"
+
+    /** Reminder sounds: Kerma's coin chime (default), the phone's own sound, or silent. */
+    const val SOUND_COIN = 0
+    const val SOUND_PHONE = 1
+    const val SOUND_SILENT = 2
     private const val NOTIFICATION_ID = 7
     private const val ACTION_CHECK = "app.owed.action.REMINDER_CHECK"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(Sounds.PREFS, Context.MODE_PRIVATE)
 
     fun isOn(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ON, false)
+    fun sound(ctx: Context): Int = prefs(ctx).getInt(KEY_SOUND, SOUND_COIN)
+    fun setSound(ctx: Context, v: Int) { prefs(ctx).edit().putInt(KEY_SOUND, v).apply() }
+
+    private fun coinUri(ctx: Context): android.net.Uri =
+        android.net.Uri.parse("android.resource://${ctx.packageName}/${R.raw.snd_coin}")
+
+    /**
+     * The channel for the chosen sound (Android fixes a channel's sound once it exists, so each
+     * sound has its own channel). Made on first use; the phone's settings can still change it.
+     */
+    private fun channel(ctx: Context): String {
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        val attrs = android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        return when (sound(ctx)) {
+            SOUND_PHONE -> CHANNEL.also {
+                nm?.createNotificationChannel(NotificationChannel(it, ctx.getString(R.string.notif_channel), NotificationManager.IMPORTANCE_DEFAULT))
+            }
+            SOUND_SILENT -> CHANNEL_SILENT.also {
+                nm?.createNotificationChannel(
+                    NotificationChannel(it, ctx.getString(R.string.notif_channel_silent), NotificationManager.IMPORTANCE_LOW).apply {
+                        setSound(null, null); enableVibration(false)
+                    }
+                )
+            }
+            else -> CHANNEL_COIN.also {
+                nm?.createNotificationChannel(
+                    NotificationChannel(it, ctx.getString(R.string.notif_channel_coin), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                        setSound(coinUri(ctx), attrs); enableVibration(true)
+                    }
+                )
+            }
+        }
+    }
+
+    /** Plays the chosen reminder sound once, so you hear what you picked. */
+    fun preview(ctx: Context) {
+        val uri = when (sound(ctx)) {
+            SOUND_PHONE -> android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
+            SOUND_SILENT -> return
+            else -> coinUri(ctx)
+        }
+        runCatching { android.media.RingtoneManager.getRingtone(ctx, uri)?.play() }
+    }
     fun hour(ctx: Context): Int = prefs(ctx).getInt(KEY_HOUR, 9)
     fun minute(ctx: Context): Int = prefs(ctx).getInt(KEY_MINUTE, 0)
 
@@ -116,6 +170,7 @@ object Reminders {
         val dao = (ctx.applicationContext as OwedApp).db.dao()
         val today = LocalDate.now().toEpochDay()
         dao.rollForward(today) // repeating salary / rent becomes real on its day
+        dao.rollForwardDebts(today) // and so do repeating debts
         val items = reminderItems(dao.allPeople(), dao.allDebts(), dao.allPayments(), dao.allTxns(), today, options(ctx))
         if (items.isNotEmpty()) post(ctx, items)
     }
@@ -141,15 +196,13 @@ object Reminders {
     private fun postText(ctx: Context, title: String, text: String) {
         if (needsPermission(ctx) || blocked(ctx)) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, ctx.getString(R.string.notif_channel), NotificationManager.IMPORTANCE_DEFAULT)
-        )
+        val channelId = channel(ctx)
         val open = PendingIntent.getActivity(
             ctx, 0,
             Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
+        val n = NotificationCompat.Builder(ctx, channelId)
             .setSmallIcon(R.drawable.ic_stat_kerma)
             .setColor(0xFF12B886.toInt())
             .setContentTitle(title)
@@ -196,22 +249,22 @@ object Reminders {
                 }
             ReminderKind.OWED_OVERDUE -> r.getQuantityString(R.plurals.notif_owed_late, d, i.name, amount, d)
             ReminderKind.I_OWE_OVERDUE -> r.getQuantityString(R.plurals.notif_i_owe_late, d, i.name, amount, d)
+            ReminderKind.OWED_NAG -> r.getString(R.string.notif_owed_nag, i.name, amount)
+            ReminderKind.I_OWE_NAG -> r.getString(R.string.notif_i_owe_nag, i.name, amount)
         }
     }
 
     private fun post(ctx: Context, items: List<ReminderItem>) {
         if (needsPermission(ctx) || blocked(ctx)) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, ctx.getString(R.string.notif_channel), NotificationManager.IMPORTANCE_DEFAULT)
-        )
+        val channelId = channel(ctx)
         val open = PendingIntent.getActivity(
             ctx, 0,
             Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val lines = items.map { line(ctx, it) }
-        val b = NotificationCompat.Builder(ctx, CHANNEL)
+        val b = NotificationCompat.Builder(ctx, channelId)
             .setSmallIcon(R.drawable.ic_stat_kerma)
             .setColor(0xFF12B886.toInt())
             .setContentIntent(open)
@@ -222,7 +275,7 @@ object Reminders {
         // On the lock screen (and everywhere while the passcode lock is on) only a neutral line is shown:
         // no names, no amounts.
         val neutral = ctx.resources.getQuantityString(R.plurals.notif_private, items.size, items.size)
-        val public = NotificationCompat.Builder(ctx, CHANNEL)
+        val public = NotificationCompat.Builder(ctx, channelId)
             .setSmallIcon(R.drawable.ic_stat_kerma)
             .setColor(0xFF12B886.toInt())
             .setContentTitle(ctx.getString(R.string.app_name))
@@ -239,7 +292,7 @@ object Reminders {
                 b.setContentText(i.title)
             }
             // One-tap friendly nudge for money owed to you
-            if (i.kind == ReminderKind.OWED_DUE || i.kind == ReminderKind.OWED_OVERDUE) {
+            if (i.kind == ReminderKind.OWED_DUE || i.kind == ReminderKind.OWED_OVERDUE || i.kind == ReminderKind.OWED_NAG) {
                 val first = i.name.trim().split(Regex("\\s+")).firstOrNull().orEmpty()
                 val amount = Money.format(i.cents, i.currency, ctx.resources.configuration.locales[0])
                 val text = ctx.getString(R.string.reminder_text, first, amount) +

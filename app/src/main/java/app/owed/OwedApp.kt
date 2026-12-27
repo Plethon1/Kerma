@@ -22,5 +22,6 @@ class OwedApp : Application() {
         super.onCreate()
         AppLock.init(this)
         Reminders.schedule(this) // keeps the optional daily reminder planned (no-op when off)
+        Shortcuts.publish(this)  // long-press shortcuts in the current language
     }
 }

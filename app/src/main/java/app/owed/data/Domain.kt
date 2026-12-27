@@ -465,7 +465,7 @@ fun rollForward(txns: List<Txn>, today: Long, now: Long = System.currentTimeMill
 
 // ---------------------------------------------------------------- reminders
 
-enum class ReminderKind { I_OWE_OVERDUE, I_OWE_DUE, OWED_OVERDUE, OWED_DUE, EXPENSE_DUE, INCOME_DUE }
+enum class ReminderKind { I_OWE_OVERDUE, I_OWE_DUE, OWED_OVERDUE, OWED_DUE, I_OWE_NAG, OWED_NAG, EXPENSE_DUE, INCOME_DUE }
 
 data class ReminderItem(
     val kind: ReminderKind,
@@ -502,15 +502,28 @@ fun reminderItems(
     val names = people.associate { it.id to it.name }
     val paid = payments.groupBy { it.debtId }.mapValues { (_, v) -> v.sumOf { it.amountCents } }
     val out = ArrayList<ReminderItem>()
+    // "Remind me until it's paid" (per debt), on its own rhythm
+    val nagged = HashSet<Long>()
     debts.forEach { d ->
+        val left = d.amountCents - (paid[d.id] ?: 0L)
+        if (left <= 0 || !nagToday(d, today)) return@forEach
+        nagged += d.id
+        val since = (today - millisToEpochDay(d.createdAt)).toInt()
+        out += ReminderItem(if (d.theyOweMe) ReminderKind.OWED_NAG else ReminderKind.I_OWE_NAG, names[d.personId].orEmpty(), d.title, left, d.currency, since, d.personId)
+    }
+    debts.forEach { d ->
+        if (d.id in nagged || d.remindLead == RemindLead.OFF) return@forEach
         val due = d.dueDate ?: return@forEach
         val left = d.amountCents - (paid[d.id] ?: 0L)
         if (left <= 0) return@forEach
         val days = due - today
+        // a debt with its own reminder: that many days before, on the day, and late reminders after
+        val own = d.remindLead >= 0
+        val ahead = if (own) days == 0L || days == d.remindLead.toLong() else options.deadlines && days.toInt() in options.leadDays
         val kind = when {
-            days >= 0 && options.deadlines && days.toInt() in options.leadDays ->
+            days >= 0 && ahead ->
                 if (d.theyOweMe) ReminderKind.OWED_DUE else ReminderKind.I_OWE_DUE
-            days < 0 && options.latePayments && nagDay(-days) ->
+            days < 0 && (own || options.latePayments) && nagDay(-days) ->
                 if (d.theyOweMe) ReminderKind.OWED_OVERDUE else ReminderKind.I_OWE_OVERDUE
             else -> null
         } ?: return@forEach

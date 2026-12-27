@@ -75,6 +75,12 @@ fun SettingsScreen(
     onCurrency: (String) -> Unit,
     onExport: (password: CharArray?) -> Unit,
     onImport: () -> Unit,
+    onBack: (() -> Unit)? = null,
+    mode: Int = app.owed.UiPrefs.MODE_BUSINESS,
+    onMode: (Int) -> Unit = {},
+    onExportCsv: () -> Unit = {},
+    onHelp: () -> Unit = {},
+    onReplayIntro: () -> Unit = {},
 ) {
     val c = Owed.colors
     val ctx = LocalContext.current
@@ -94,6 +100,8 @@ fun SettingsScreen(
     var reminderMinute by remember { mutableIntStateOf(Reminders.minute(ctx)) }
     var pickTime by remember { mutableStateOf(false) }
     var remOptions by remember { mutableStateOf(Reminders.options(ctx)) }
+    var remSound by remember { mutableIntStateOf(Reminders.sound(ctx)) }
+    var soundMenu by remember { mutableStateOf(false) }
     fun saveOptions(o: app.owed.data.ReminderOptions) { remOptions = o; Reminders.setOptions(ctx, o) }
     var respectSilent by remember { mutableStateOf(sounds.respectSilent) }
     var blocked by remember { mutableStateOf(false) }
@@ -132,7 +140,38 @@ fun SettingsScreen(
             state = listState,
             contentPadding = contentPadding,
         ) {
-            item { LargeTitle(stringResource(R.string.tab_settings)) }
+            item {
+                LargeTitle(
+                    stringResource(R.string.tab_settings),
+                    leading = onBack?.let { back -> { CircleIconButton(BackIcon, stringResource(R.string.back), back, iconSize = 18.dp) } },
+                )
+            }
+
+            // Simple (big and essential) or Business (everything)
+            item {
+                SectionHeader(stringResource(R.string.mode_title))
+                SegmentedControl(
+                    options = listOf(stringResource(R.string.mode_simple), stringResource(R.string.mode_business)),
+                    selected = mode,
+                    onSelect = onMode,
+                )
+                SectionFooter(stringResource(if (mode == app.owed.UiPrefs.MODE_SIMPLE) R.string.mode_simple_desc else R.string.mode_business_desc))
+            }
+
+            // help, the intro again, the tips again
+            item {
+                SectionHeader(stringResource(R.string.help_section))
+                GroupedCard {
+                    ListRow(stringResource(R.string.help_title), onClick = onHelp) { Chevron(c.tertiary) }
+                    RowSeparator()
+                    ListRow(stringResource(R.string.replay_intro), onClick = onReplayIntro) { Chevron(c.tertiary) }
+                    RowSeparator()
+                    ListRow(stringResource(R.string.show_tips_again), onClick = {
+                        app.owed.UiPrefs.resetTips(ctx)
+                        android.widget.Toast.makeText(ctx, R.string.tips_back, android.widget.Toast.LENGTH_SHORT).show()
+                    }, color = c.blue)
+                }
+            }
 
             item {
                 SectionHeader(stringResource(R.string.money))
@@ -199,6 +238,25 @@ fun SettingsScreen(
                         }
                     }
                     if (remindersOn) {
+                        // the reminder's sound: Kerma's coin, the phone's own, or none (plays once when chosen)
+                        RowSeparator()
+                        val soundLabels = listOf(R.string.sound_coin, R.string.sound_phone, R.string.sound_silent)
+                        ListRow(stringResource(R.string.reminder_sound), onClick = { soundMenu = true }) {
+                            Box {
+                                PopUpLabel(stringResource(soundLabels[remSound.coerceIn(0, 2)]))
+                                IosMenu(expanded = soundMenu, onDismiss = { soundMenu = false }) {
+                                    soundLabels.forEachIndexed { i, label ->
+                                        MenuChoice(stringResource(label), selected = remSound == i) {
+                                            remSound = i; soundMenu = false
+                                            Reminders.setSound(ctx, i)
+                                            Reminders.preview(ctx)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (remindersOn) {
                         RowSeparator()
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                             Text(stringResource(R.string.remind_me), style = MaterialTheme.typography.bodyLarge)
@@ -243,6 +301,7 @@ fun SettingsScreen(
                     }
                 }
                 SectionFooter(stringResource(if (blocked) R.string.notifications_blocked else R.string.reminders_hint))
+                if (remindersOn && !blocked) SectionFooter(stringResource(R.string.reminders_per_debt_hint))
             }
 
             item {
@@ -398,8 +457,13 @@ fun SettingsScreen(
                     ListRow(stringResource(R.string.export_backup), onClick = { askExport = true }, color = c.blue)
                     RowSeparator()
                     ListRow(stringResource(R.string.import_backup), onClick = { confirmImport = true }, color = c.blue)
+                    if (mode == app.owed.UiPrefs.MODE_BUSINESS) {
+                        RowSeparator()
+                        ListRow(stringResource(R.string.export_csv), onClick = onExportCsv, color = c.blue)
+                    }
                 }
                 SectionFooter(stringResource(R.string.backup_hint))
+                if (mode == app.owed.UiPrefs.MODE_BUSINESS) SectionFooter(stringResource(R.string.export_csv_hint))
             }
 
             item {

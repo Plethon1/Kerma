@@ -1,5 +1,25 @@
 package app.owed
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.Color
+import app.owed.ui.LocalSimple
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import app.owed.ui.HelpScreen
+import app.owed.ui.SearchScreen
+import app.owed.ui.PenUnderline
+import app.owed.ui.ExpenseDetailSheet
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.layout.add
+import app.owed.ui.GroupIcon
+import app.owed.ui.GroupExpenseSheet
+import app.owed.ui.CreateGroupSheet
+import app.owed.ui.GroupScreen
+import app.owed.ui.GroupsScreen
+import app.owed.ui.LocalNavVisibility
+import app.owed.ui.LocalSharedScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
@@ -87,7 +107,7 @@ import app.owed.ui.ArrowOutIcon
 import app.owed.ui.DebtSheet
 import app.owed.ui.LocalMainCurrency
 import app.owed.ui.MainViewModel
-import app.owed.ui.WelcomeSheet
+import app.owed.ui.Onboarding
 import app.owed.data.DEFAULT_CURRENCY
 import app.owed.ui.BalanceScreen
 import app.owed.ui.OverviewScreen
@@ -100,6 +120,7 @@ import app.owed.ui.PersonScreen
 import app.owed.ui.RowSeparator
 import app.owed.ui.SettingsScreen
 import app.owed.ui.SwapIcon
+import app.owed.ui.kermaPage
 import app.owed.ui.HomeIcon
 import app.owed.ui.GearIcon
 import app.owed.ui.TransactionsScreen
@@ -108,9 +129,25 @@ import app.owed.ui.theme.Owed
 import app.owed.ui.theme.OwedTheme
 import java.time.LocalDate
 
+/** A quick action from the widget or an app-icon shortcut, waiting for the app to open. */
+object LaunchAction {
+    var pending by mutableStateOf<String?>(null)
+    fun take(intent: android.content.Intent?) {
+        val a = intent?.action ?: return
+        if (a.startsWith("app.owed.action.ADD_")) pending = a
+    }
+}
+
 class MainActivity : AppCompatActivity() {
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        LaunchAction.take(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) LaunchAction.take(intent)
         enableEdgeToEdge()
         applyWindowPrivacy()
         val app = application as OwedApp
@@ -190,13 +227,22 @@ private const val TAB_OVERVIEW = 0
 private const val TAB_OWED = 1
 private const val TAB_I_OWE = 2
 private const val TAB_TXNS = 3
-private const val TAB_SETTINGS = 4
+private const val TAB_GROUPS = 4
 /** openPerson value for the balance screen (person ids are never negative). */
 private const val BALANCE = -2L
+private const val SETTINGS = -3L
+private const val SEARCH = -4L
+private const val HELP = -5L
+/** Group detail routes: GROUP_BASE - groupId (always below every other route). */
+private const val GROUP_BASE = -1000L
+private fun groupRoute(id: Long) = GROUP_BASE - id
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val mode by vm.mode.collectAsStateWithLifecycle()
+    val simple = mode == UiPrefs.MODE_SIMPLE
     val undo by vm.undo.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val haptics = rememberHaptics()
@@ -216,6 +262,12 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
     // Payment dialog
     var payDebtId by rememberSaveable { mutableLongStateOf(-1L) }
     var payEditId by rememberSaveable { mutableLongStateOf(-1L) }
+    // Groups: new-group sheet, and the expense sheet (group id + expense id, -1 = new)
+    var groupSheet by rememberSaveable { mutableStateOf(false) }
+    var expenseGroup by rememberSaveable { mutableLongStateOf(-1L) }
+    var expenseEdit by rememberSaveable { mutableLongStateOf(-1L) }
+    // expense detail (tap an expense): its id, -1 = closed
+    var expenseView by rememberSaveable { mutableLongStateOf(-1L) }
     // Transaction sheet
     var txnSheet by rememberSaveable { mutableStateOf(false) }
     var txnEditId by rememberSaveable { mutableLongStateOf(-1L) }
@@ -224,18 +276,35 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
     // Where "Back" from a person goes: the tabs, or the balance screen they came from
     var personFrom by rememberSaveable { mutableLongStateOf(-1L) }
     fun closePerson() { openPerson = if (openPerson >= 0L) personFrom else -1L; personFrom = -1L }
+    var showIntro by rememberSaveable { mutableStateOf(false) }
+    // Simple mode hides the spending and groups tabs
+    if (simple && tab == TAB_GROUPS) tab = TAB_OVERVIEW
 
     BackHandler(enabled = openPerson != -1L || tab != TAB_OVERVIEW) {
         if (openPerson != -1L) closePerson() else tab = TAB_OVERVIEW
     }
 
     fun toast(res: Int) = Toast.makeText(ctx, res, Toast.LENGTH_SHORT).show()
+    // short notes from the app (budget lines crossed and the like)
+    LaunchedEffect(Unit) { vm.notices.collect { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() } }
     fun checked(ok: Boolean) { if (!ok) toast(R.string.error_rejected) }
 
     fun addDebt(theyOweMe: Boolean, presetId: Long = -1L) {
         debtTheyOweMe = theyOweMe; debtPreset = presetId; debtEditId = -1L; debtSheet = true
     }
     fun addTxn(income: Boolean = false) { txnEditId = -1L; txnIncome = income; txnSheet = true }
+    // the widget's and shortcuts' quick adds open the right sheet once the data is in
+    val launch = LaunchAction.pending
+    LaunchedEffect(launch, state != null) {
+        if (launch == null || state == null) return@LaunchedEffect
+        when (launch) {
+            KermaWidget.ACTION_ADD_OWED -> addDebt(true)
+            KermaWidget.ACTION_ADD_IOWE -> addDebt(false)
+            KermaWidget.ACTION_ADD_TXN -> addTxn()
+        }
+        LaunchAction.pending = null
+    }
+
     fun openFeed(f: FeedItem) {
         when {
             f.txn != null -> { txnEditId = f.txn.id; txnSheet = true }
@@ -259,6 +328,11 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
         exportPassword = null
         if (uri != null && pw != null) vm.export(uri, pw) { toast(if (it) R.string.backup_done else R.string.backup_failed) }
         else pw?.fill('\u0000')
+    }
+
+    // Accountant's export (CSV of the open book)
+    val csvLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) vm.exportCsv(uri) { toast(if (it) R.string.csv_done else R.string.backup_failed) }
     }
 
     // Restore: asks for the password only if the file is encrypted
@@ -286,22 +360,120 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val tabPadding = PaddingValues(bottom = 72.dp + navInset)
 
-    CompositionLocalProvider(LocalMainCurrency provides (state?.mainCurrency ?: DEFAULT_CURRENCY)) {
-    Box(Modifier.fillMaxSize().background(Owed.colors.bg)) {
-        AnimatedContent(
-            targetState = openPerson,
-            transitionSpec = {
-                // iOS-style push / pop: tabs < balance < person
-                fun depth(v: Long) = when (v) { -1L -> 0; BALANCE -> 1; else -> 2 }
-                if (depth(targetState) > depth(initialState)) {
-                    slideInHorizontally { it } togetherWith (slideOutHorizontally { -it / 4 } + fadeOut())
-                } else {
-                    (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith slideOutHorizontally { it }
-                }
+    // ---- the opening film: a brand-new, empty app only (or "Watch the intro again" in Settings)
+    val st = state
+    if (st != null && !welcomed && (st.people.isNotEmpty() || st.txns.isNotEmpty() || st.openingCents != 0L || st.groups.isNotEmpty())) {
+        LaunchedEffect(Unit) { markWelcomed() } // existing users never see it
+    }
+    val firstRun = !welcomed && (st == null || (st.people.isEmpty() && st.txns.isEmpty() && st.openingCents == 0L && st.groups.isEmpty()))
+    var reveal by rememberSaveable { mutableStateOf(false) }
+    if (firstRun || showIntro) {
+        if (st == null && !showIntro) { Box(Modifier.fillMaxSize().background(Color(0xFF040606))); return }
+        Onboarding(
+            introOnly = !firstRun,
+            appDark = Owed.colors.isDark,
+            onFinish = { cur, cents, m ->
+                vm.finishWelcome(cur, cents); vm.setMode(m); haptics.success()
+                reveal = true; markWelcomed()
             },
-            label = "nav",
-        ) { personId ->
-            if (personId == BALANCE) {
+            onClose = { showIntro = false },
+        )
+        return
+    }
+    // after the film the app arrives with a soft zoom
+    val arrive = remember { Animatable(if (reveal) 0f else 1f) }
+    LaunchedEffect(reveal) { if (reveal && arrive.value < 1f) arrive.animateTo(1f, tween(750, easing = FastOutSlowInEasing)) }
+
+    val baseDensity = LocalDensity.current
+    val density = if (simple) Density(baseDensity.density * 1.06f, baseDensity.fontScale * 1.12f) else baseDensity
+    CompositionLocalProvider(LocalMainCurrency provides (state?.mainCurrency ?: DEFAULT_CURRENCY), LocalDensity provides density, LocalSimple provides simple) {
+    Box(Modifier.fillMaxSize().kermaPage(Owed.colors).graphicsLayer {
+        alpha = arrive.value; val sc = 1.06f - 0.06f * arrive.value; scaleX = sc; scaleY = sc
+    }) {
+        SharedTransitionLayout {
+        AnimatedContent(
+                targetState = openPerson,
+                transitionSpec = {
+                    // iOS-style push / pop: tabs < balance < person
+                    fun depth(v: Long) = when { v == -1L -> 0; v == HELP -> 2; v == BALANCE || v == SETTINGS || v == SEARCH || v <= GROUP_BASE -> 1; else -> 2 }
+                    if (depth(targetState) > depth(initialState)) {
+                        slideInHorizontally { it } togetherWith (slideOutHorizontally { -it / 4 } + fadeOut())
+                    } else {
+                        (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith slideOutHorizontally { it }
+                    }
+                },
+                label = "nav",
+            ){ personId ->
+            CompositionLocalProvider(LocalSharedScope provides this@SharedTransitionLayout, LocalNavVisibility provides this@AnimatedContent) {
+            if (personId == SETTINGS) {
+                SettingsScreen(
+                                openingCents = state?.openingCents ?: 0L,
+                                mainCurrency = state?.mainCurrency ?: DEFAULT_CURRENCY,
+                                onCurrency = vm::setMainCurrency,
+                                themeMode = themeMode,
+                                contentPadding = WindowInsets.navigationBars.add(WindowInsets(bottom = 24.dp)).asPaddingValues(),
+                                onBack = { openPerson = -1L },
+                                onTheme = onTheme,
+                                onOpening = vm::setOpening,
+                                onExport = { pw ->
+                                    AppLock.expectReturn()
+                                    if (pw == null) exportLauncher.launch("kerma-backup-${LocalDate.now()}.json")
+                                    else { exportPassword = pw; exportEncryptedLauncher.launch("kerma-backup-${LocalDate.now()}.kerma") }
+                                },
+                                onImport = {
+                                    AppLock.expectReturn()
+                                    importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
+                                },
+                                mode = mode,
+                                onMode = { vm.setMode(it); if (it == UiPrefs.MODE_SIMPLE && tab == TAB_GROUPS) tab = TAB_OVERVIEW },
+                                onExportCsv = {
+                                    AppLock.expectReturn()
+                                    csvLauncher.launch("kerma-${LocalDate.now()}.csv")
+                                },
+                                onHelp = { openPerson = HELP },
+                                onReplayIntro = { showIntro = true },
+                            )
+            } else if (personId == SEARCH) {
+                state?.let { st ->
+                    SearchScreen(
+                        st,
+                        onBack = { openPerson = -1L },
+                        onOpenPerson = { pid, owed -> openTheyOweMe = owed; personFrom = SEARCH; openPerson = pid },
+                        onOpenTxn = { t -> txnEditId = t.id; txnSheet = true },
+                        onOpenGroup = { openPerson = groupRoute(it) },
+                    )
+                }
+            } else if (personId == HELP) {
+                HelpScreen(onBack = { openPerson = SETTINGS })
+            } else if (personId <= GROUP_BASE) {
+                val gid = GROUP_BASE - personId
+                val g = state?.groups?.firstOrNull { it.group.id == gid }
+                val latestGroups by rememberUpdatedState(state?.groups)
+                if (g == null) {
+                    // a brand-new group can open a moment before the list catches up: only leave if it stays missing
+                    if (state != null) LaunchedEffect(personId) {
+                        kotlinx.coroutines.delay(1200)
+                        if (latestGroups?.none { it.group.id == gid } == true) openPerson = -1L
+                    }
+                } else {
+                    GroupScreen(
+                        g = g,
+                        people = state?.people.orEmpty(),
+                        onBack = { openPerson = -1L },
+                        onAddExpense = { expenseEdit = -1L; expenseGroup = gid },
+                        onOpenExpense = { expenseView = it.id },
+                        onDeleteExpense = { e -> vm.deleteGroupExpense(g, e) },
+                        onRecord = { t, cents -> vm.recordSettlement(gid, t, cents); haptics.success(); if (g.transfers.size == 1 && cents == t.cents) celebrate++ },
+                        onMove = { vm.moveGroupOwes(it); haptics.success() },
+                        onArchive = { vm.archiveGroup(g.group, it); if (it) openPerson = -1L },
+                        onDeleteSettlement = vm::deleteSettlement,
+                        onRename = { vm.renameGroup(g.group, it) },
+                        onAddMember = { vm.addMembers(gid, listOf(it)) },
+                        onRemoveMember = { vm.removeMember(g, it) },
+                        onDelete = { openPerson = -1L; vm.deleteGroup(g) },
+                    )
+                }
+            } else if (personId == BALANCE) {
                 state?.let { BalanceScreen(it, onBack = { openPerson = -1L }, onFeedClick = ::openFeed) }
             } else if (personId == -1L) {
                 Box(Modifier.fillMaxSize()) {
@@ -317,28 +489,19 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
                                     onAdd = { addDebt(owed) },
                                     onSettleAll = { p -> vm.settle(p.open.map { it.debt.id }); celebrate++ },
                                     onDeleteSide = vm::deleteSide,
+                                    groupOwes = state?.groupOwes.orEmpty().filter { it.theyOweMe == owed },
+                                    onOpenGroup = { openPerson = groupRoute(it) },
+                                    onMoveOwe = { vm.moveGroupOwes(listOf(it)); haptics.success() },
                                 )
                             }
 
-                            TAB_TXNS -> TransactionsScreen(state, tabPadding, onAdd = { addTxn() }, onFeedClick = ::openFeed)
+                            TAB_TXNS -> TransactionsScreen(state, tabPadding, onAdd = { addTxn() }, onFeedClick = ::openFeed, onBudget = vm::setBudget)
 
-                            TAB_SETTINGS -> SettingsScreen(
-                                openingCents = state?.openingCents ?: 0L,
-                                mainCurrency = state?.mainCurrency ?: DEFAULT_CURRENCY,
-                                onCurrency = vm::setMainCurrency,
-                                themeMode = themeMode,
+                            TAB_GROUPS -> GroupsScreen(
+                                groups = state?.groups,
                                 contentPadding = tabPadding,
-                                onTheme = onTheme,
-                                onOpening = vm::setOpening,
-                                onExport = { pw ->
-                                    AppLock.expectReturn()
-                                    if (pw == null) exportLauncher.launch("kerma-backup-${LocalDate.now()}.json")
-                                    else { exportPassword = pw; exportEncryptedLauncher.launch("kerma-backup-${LocalDate.now()}.kerma") }
-                                },
-                                onImport = {
-                                    AppLock.expectReturn()
-                                    importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
-                                },
+                                onOpen = { openPerson = groupRoute(it) },
+                                onAdd = { groupSheet = true },
                             )
 
                             else -> OverviewScreen(
@@ -351,11 +514,15 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
                                 onOpenIOwe = { tab = TAB_I_OWE },
                                 onOpenTransactions = { tab = TAB_TXNS },
                                 onOpenBalance = { openPerson = BALANCE },
+                                onOpenSettings = { openPerson = SETTINGS },
                                 onFeedClick = ::openFeed,
+                                simple = simple,
+                                onBook = vm::setBook,
+                                onSearch = { openPerson = SEARCH },
                             )
                         }
                     }
-                    BottomBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
+                    BottomBar(tab, simple, Modifier.align(Alignment.BottomCenter)) { tab = it }
                 }
             } else {
                 val list = if (openTheyOweMe) state?.owedToMe else state?.iOwe
@@ -376,9 +543,15 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
                         onDeletePayment = vm::deletePayment,
                         onDeletePerson = { closePerson(); vm.deletePerson(p.person) },
                         onRename = { vm.renamePerson(p.person, it) },
+                        stats = remember(state?.debts, state?.payments, personId) {
+                            state?.let { app.owed.data.personStats(personId, it.debts, it.payments, it.today) }
+                        },
+                        onOffset = { cur -> vm.offset(personId, cur) },
                     )
                 }
             }
+                    }
+        }
         }
 
         SuccessCheck(celebrate, Modifier.align(Alignment.Center))
@@ -420,10 +593,16 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
             initialTheyOweMe = debtTheyOweMe,
             editing = editing,
             onDismiss = { debtSheet = false },
-        ) { name, pid, debt ->
-            if (editing != null) vm.updateDebt(debt, ::checked) else vm.addDebt(name, pid, debt)
-            debtSheet = false
-        }
+            onSave = { name, pid, debt, receipt, dropReceipt ->
+                if (editing != null) {
+                    vm.updateDebt(debt, ::checked)
+                    if (receipt != null || dropReceipt) vm.setDebtReceipt(debt.id, receipt)
+                } else vm.addDebt(name, pid, debt, receipt)
+                debtSheet = false
+            },
+            knownTags = s.tags,
+            history = s.debts.filter { it.id != editing?.debt?.id }.map { it.amountCents },
+        )
     }
 
     if (payDebtId != -1L && s != null) {
@@ -440,15 +619,48 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
         }
     }
 
-    if (s != null && !welcomed) {
-        if (s.people.isNotEmpty() || s.txns.isNotEmpty() || s.openingCents != 0L) {
-            LaunchedEffect(Unit) { markWelcomed() } // existing users never see it
-        } else {
-            WelcomeSheet(
-                onDone = { cur, cents -> vm.finishWelcome(cur, cents); haptics.success(); markWelcomed() },
-                onSkip = { markWelcomed() },
-            )
+
+    if (groupSheet && s != null) {
+        val me = stringResource(R.string.group_you)
+        CreateGroupSheet(
+            knownNames = s.people.sortedByDescending { it.id }.map { it.name },
+            onDismiss = { groupSheet = false },
+        ) { name, cur, others ->
+            groupSheet = false
+            vm.createGroup(name, cur, me, others) { id -> openPerson = groupRoute(id) }
         }
+    }
+
+    if (expenseGroup != -1L && s != null) {
+        val g = s.groups.firstOrNull { it.group.id == expenseGroup }
+        if (g != null) {
+            GroupExpenseSheet(
+                g = g,
+                editing = g.expenses.firstOrNull { it.id == expenseEdit },
+                people = s.people,
+                onDismiss = { expenseGroup = -1L },
+                onSave = { e, shares, payers, receipt, dropReceipt ->
+                    vm.saveGroupExpense(e, shares, payers, receipt, dropReceipt); expenseGroup = -1L
+                },
+                onDelete = { e -> vm.deleteGroupExpense(g, e); expenseGroup = -1L },
+            )
+        } else LaunchedEffect(Unit) { expenseGroup = -1L }
+    }
+
+    if (expenseView != -1L && s != null) {
+        val g = s.groups.firstOrNull { gr -> gr.expenses.any { it.id == expenseView } }
+        val e = g?.expenses?.firstOrNull { it.id == expenseView }
+        if (g != null && e != null) {
+            ExpenseDetailSheet(
+                g = g,
+                e = e,
+                people = s.people,
+                onDismiss = { expenseView = -1L },
+                onEdit = { expenseView = -1L; expenseEdit = e.id; expenseGroup = g.group.id },
+                onDelete = { expenseView = -1L; vm.deleteGroupExpense(g, e) },
+                onReceipt = { bytes -> vm.setReceipt(e.id, bytes) },
+            )
+        } else LaunchedEffect(Unit) { expenseView = -1L }
     }
 
     if (txnSheet && s != null) {
@@ -458,7 +670,9 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
             customIncome = s.customIncome,
             customExpense = s.customExpense,
             onDismiss = { txnSheet = false },
-            onSave = { vm.saveTxn(it); txnSheet = false },
+            onSave = { t, receipt, dropReceipt -> vm.saveTxn(t, receipt, dropReceipt); txnSheet = false },
+            knownTags = s.tags,
+            history = s.txns.filter { it.id != txnEditId }.map { it.amountCents },
             onDelete = { vm.deleteTxn(it); txnSheet = false },
         )
     }
@@ -467,15 +681,16 @@ private fun EconomicsRoot(themeMode: Int, onTheme: (Int) -> Unit, vm: MainViewMo
 
 /** iOS-style tab bar. */
 @Composable
-private fun BottomBar(selected: Int, modifier: Modifier, onSelect: (Int) -> Unit) {
+private fun BottomBar(selected: Int, simple: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
     val c = Owed.colors
+    // Simple mode: Home, Owed to me, I owe and Income/Expenses (no Groups)
     val items: List<Pair<ImageVector, Int>> = listOf(
         HomeIcon to R.string.tab_overview,
         ArrowInIcon to R.string.tab_owed_to_me,
         ArrowOutIcon to R.string.tab_i_owe,
         SwapIcon to R.string.tab_transactions,
-        GearIcon to R.string.tab_settings,
-    )
+        GroupIcon to R.string.tab_groups,
+    ).let { if (simple) it.take(4) else it }
     Column(modifier.fillMaxWidth().background(c.bar)) {
         RowSeparator(startIndent = 0.dp)
         Row(Modifier.fillMaxWidth().navigationBarsPadding().height(56.dp)) {
@@ -507,6 +722,8 @@ private fun BottomBar(selected: Int, modifier: Modifier, onSelect: (Int) -> Unit
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 2.dp),
                     )
+                    // pen underline: writes itself under the chosen tab
+                    PenUnderline(i == selected, c.blue, Modifier.padding(top = 1.dp))
                 }
             }
         }

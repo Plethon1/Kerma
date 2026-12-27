@@ -9,13 +9,14 @@ import android.media.SoundPool
 enum class Sound(val res: Int) {
     INCOME(R.raw.snd_income),     // coins pouring onto a pile
     EXPENSE(R.raw.snd_expense),   // cash register "ka-ching"
-    LEND(R.raw.snd_lend),         // a coin handed over, spinning down
-    BORROW(R.raw.snd_borrow),     // coins dropped into your hand
-    REPAID(R.raw.snd_repaid),     // coins land + "gold received" chime
+    LEND(R.raw.snd_lend),         // soft tick + two wooden notes stepping down
+    BORROW(R.raw.snd_borrow),     // two wooden notes stepping up + soft tick
+    REPAID(R.raw.snd_repaid),     // a warm fifth with one muted coin
     PAYOUT(R.raw.snd_payout),     // coins slid across the counter
     SUCCESS(R.raw.snd_success),   // paid in full: victory fanfare
     SOFT(R.raw.snd_soft),         // scheduled / just a note, no money moved
     TAP(R.raw.snd_tap),           // undo, delete
+    COIN(R.raw.snd_coin),         // tapping the logo coin: two bright strikes
 }
 
 class Sounds(context: Context) {

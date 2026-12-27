@@ -57,14 +57,32 @@ data class OwedColors(
     /** Touch feedback. */
     val glow: Color,
     val wash: Color,
+    // ---- 3D midtones (v2.6): grey layers in dark mode, a breath of green in light mode
+    /** The card's middle stop, between [cardTop] and [cardBottom]. */
+    val cardMidtone: Color = cardTop,
+    /** Light along the top edge and shade along the bottom: the bevel that lifts a surface. */
+    val bevelTop: Color = Color.Transparent,
+    val bevelBottom: Color = Color.Transparent,
+    /** The soft shadow under raised surfaces (green-tinted in light mode, deep in dark mode). */
+    val depthShadow: Color = cardShadow,
+    /** A faint wash at the top of every page. */
+    val bgWashTop: Color = bg,
+    val heroMid: Color = heroTop,
+    /** The balance card's inner light: green from below in light mode, white from above in dark mode. */
+    val heroGlow: Color = Color.Transparent,
 ) {
+    val isDark: Boolean get() = cardShadow.alpha == 0f
+
     /**
      * The same palette one level up, for sheets: in dark mode the page lifts to #1C1C1E,
      * so cards and keys lift with it and keep their edge.
      */
     fun raised(): OwedColors =
         if (cardShadow.alpha > 0f) copy(bg = bgElevated, card = cardElevated)
-        else copy(bg = bgElevated, card = cardElevated, cardTop = Color(0xFF343437), cardBottom = Color(0xFF29292C))
+        else copy(
+            bg = bgElevated, bgWashTop = bgElevated, card = cardElevated,
+            cardTop = Color(0xFF3A3A3D), cardMidtone = Color(0xFF2F2F32), cardBottom = Color(0xFF262629),
+        )
 
     /** The card tone around the middle (for rings and row backgrounds that sit on a card). */
     val cardMid get() = androidx.compose.ui.graphics.lerp(cardTop, cardBottom, 0.45f)
@@ -97,14 +115,21 @@ val LightOwed = OwedColors(
     alert = Color(0xFFF2F2F2),
     bgElevated = Color(0xFFF2F2F7),
     cardElevated = Color(0xFFFFFFFF),
-    heroTop = Color(0xFF2C2C2E),
-    heroBottom = Color(0xFF0B0B0C),
+    heroTop = Color(0xFF34343A),
+    heroBottom = Color(0xFF111113),
     cardTop = Color(0xFFFFFFFF),
-    cardBottom = Color(0xFFF9F9FB),
-    rim = Color(0x0F000000),
+    cardBottom = Color(0xFFF2FAF5),
+    rim = Color(0x240EA371),
     cardShadow = Color(0x14000000),
     glow = Color(0x2E8E8E93),
     wash = Color(0x0A000000),
+    cardMidtone = Color(0xFFFAFDFB),
+    bevelTop = Color(0xE6FFFFFF),
+    bevelBottom = Color(0x140EA371),
+    depthShadow = Color(0x2E0EA371),
+    bgWashTop = Color(0xFFE6F4EC),
+    heroMid = Color(0xFF1C1C1E),
+    heroGlow = Color(0x8C0EA371),
 )
 
 val DarkOwed = OwedColors(
@@ -126,14 +151,21 @@ val DarkOwed = OwedColors(
     alert = Color(0xFF2C2C2E),
     bgElevated = Color(0xFF1C1C1E),
     cardElevated = Color(0xFF2C2C2E),
-    heroTop = Color(0xFF3A3A3C),
-    heroBottom = Color(0xFF1C1C1E),
-    cardTop = Color(0xFF29292C),
-    cardBottom = Color(0xFF1C1C1E),
-    rim = Color(0x14FFFFFF),
+    heroTop = Color(0xFF48484C),
+    heroBottom = Color(0xFF161617),
+    cardTop = Color(0xFF323235),
+    cardBottom = Color(0xFF1A1A1C),
+    rim = Color(0x12FFFFFF),
     cardShadow = Color(0x00000000),
     glow = Color(0x2EFFFFFF),
     wash = Color(0x0DFFFFFF),
+    cardMidtone = Color(0xFF252527),
+    bevelTop = Color(0x1FFFFFFF),
+    bevelBottom = Color(0x80000000),
+    depthShadow = Color(0xB3000000),
+    bgWashTop = Color(0xFF141416),
+    heroMid = Color(0xFF2C2C2F),
+    heroGlow = Color(0x29FFFFFF),
 )
 
 val LocalOwed = staticCompositionLocalOf { LightOwed }

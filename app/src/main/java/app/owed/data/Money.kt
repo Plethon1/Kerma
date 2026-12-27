@@ -39,6 +39,18 @@ object Money {
      * By default only amounts > 0 are valid; [allowZeroOrNegative] is for the starting balance.
      */
     fun parse(text: String, code: String, allowZeroOrNegative: Boolean = false): Long? {
+        // keypad sums: "45+12,5-3" adds up the parts (each part parsed on its own)
+        val expr = text.trim().replace('−', '-').replace(" ", "").replace("\u00A0", "")
+        if (Regex("[0-9.,٫][+-]").containsMatchIn(expr)) {
+            var total = 0L
+            Regex("[+-]?[^+-]+").findAll(expr).forEach { m ->
+                val part = m.value
+                val sign = if (part.startsWith("-")) -1 else 1
+                val v = parse(part.trimStart('+', '-'), code, allowZeroOrNegative = true) ?: return null
+                total += sign * v
+            }
+            return if (!allowZeroOrNegative && total <= 0) null else total
+        }
         var t = text.trim().replace(" ", "").replace("\u00A0", "").replace("\u066C", "")
             .replace(',', '.').replace('\u066B', '.')                 // Arabic decimal separator
             .map { ch -> if (ch.isDigit()) ('0' + Character.digit(ch, 10)) else ch } // any script's digits -> 0-9
@@ -58,19 +70,50 @@ object Money {
     }
 }
 
-/** Appends a keypad key to an amount being typed. Max 2 decimals, 9 integer digits. */
+/**
+ * Appends a keypad key to an amount being typed. Max 2 decimals and 9 integer digits per number.
+ * '+' and '-' start the next number of a sum; '=' replaces the sum with its result.
+ */
 fun keypadInput(current: String, key: Char, decimalSep: Char, maxDecimals: Int = 2): String {
-    val hasSep = current.contains(decimalSep)
+    val ops = "+-"
+    val lastOp = current.indexOfLast { it in ops }
+    val term = current.substring(lastOp + 1)
+    val hasSep = term.contains(decimalSep)
     return when {
         key == '<' -> current.dropLast(1)
+        key in ops -> when {
+            current.isEmpty() -> current
+            current.last() in ops -> current.dropLast(1) + key
+            current.last() == decimalSep -> current.dropLast(1) + key
+            current.count { it in ops } >= 12 -> current
+            else -> current + key
+        }
+        key == '=' -> {
+            if (lastOp < 0) current
+            else {
+                val cents = Money.parse(current.replace(decimalSep, '.'), "", allowZeroOrNegative = true) ?: return current
+                if (cents <= 0) return current
+                sumText(cents, decimalSep, maxDecimals)
+            }
+        }
         key == decimalSep -> when {
             maxDecimals == 0 || hasSep -> current          // e.g. yen has no cents
-            else -> (if (current.isEmpty()) "0" else current) + decimalSep
+            else -> (if (term.isEmpty()) current + "0" else current) + decimalSep
         }
         !key.isDigit() -> current
-        hasSep && current.substringAfter(decimalSep).length >= maxDecimals -> current
-        !hasSep && current.length >= 9 -> current
-        current == "0" -> key.toString()
+        hasSep && term.substringAfter(decimalSep).length >= maxDecimals -> current
+        !hasSep && term.length >= 9 -> current
+        term == "0" -> current.dropLast(1) + key
         else -> current + key
     }
+}
+
+/** The result of a keypad sum, written back as keypad text ("57,5"). */
+private fun sumText(units: Long, sep: Char, maxDecimals: Int): String {
+    // Money.parse with an empty code uses 2 decimals
+    val whole = units / 100
+    val frac = units % 100
+    if (maxDecimals == 0 || frac == 0L) return whole.toString()
+    val f = frac.toString().padStart(2, '0').trimEnd('0')
+    return "$whole$sep$f"
 }

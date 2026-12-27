@@ -1,5 +1,24 @@
 package app.owed.ui
 
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.border
@@ -143,6 +162,9 @@ fun reliabilityLabel(r: Reliability): String = stringResource(
 )
 
 /** Built-in category name, or null for a category the user typed. */
+/** A category's name in the current language (custom ones are shown as typed). */
+fun categoryName(ctx: android.content.Context, key: String): String = categoryRes(key)?.let { ctx.getString(it) } ?: key
+
 fun categoryRes(key: String): Int? = when (key) {
     "salary" -> R.string.cat_salary
     "freelance" -> R.string.cat_freelance
@@ -345,6 +367,27 @@ val ContactIcon: ImageVector = strokeIcon("ContactIcon") {
     moveTo(6.4f, 18.6f); quadTo(8.2f, 15.3f, 12f, 15.3f); quadTo(15.8f, 15.3f, 17.6f, 18.6f)
 }
 
+/** A magnifying glass: search everything */
+val SearchIcon: ImageVector = strokeIcon("SearchIcon") {
+    moveTo(4.5f, 10.5f); arcToRelative(6f, 6f, 0f, true, true, 12f, 0f); arcToRelative(6f, 6f, 0f, true, true, -12f, 0f); close()
+    moveTo(15f, 15f); lineTo(20f, 20f)
+}
+
+/** A paper receipt with a torn edge */
+val ReceiptIcon: ImageVector = strokeIcon("ReceiptIcon") {
+    moveTo(6f, 3.5f); lineTo(18f, 3.5f); lineTo(18f, 20.5f); lineTo(16f, 19f); lineTo(14f, 20.5f)
+    lineTo(12f, 19f); lineTo(10f, 20.5f); lineTo(8f, 19f); lineTo(6f, 20.5f); close()
+    moveTo(9f, 8f); lineTo(15f, 8f); moveTo(9f, 11.5f); lineTo(15f, 11.5f); moveTo(9f, 15f); lineTo(12.5f, 15f)
+}
+
+/** Two people: groups (split bills) */
+val GroupIcon: ImageVector = strokeIcon("GroupIcon") {
+    moveTo(6f, 8.5f); arcToRelative(3f, 3f, 0f, true, true, 6f, 0f); arcToRelative(3f, 3f, 0f, true, true, -6f, 0f); close()
+    moveTo(3.2f, 19.5f); quadTo(4f, 14.2f, 9f, 14.2f); quadTo(14f, 14.2f, 14.8f, 19.5f)
+    moveTo(14.6f, 5.4f); arcToRelative(2.6f, 2.6f, 0f, true, true, 1.8f, 4.9f)
+    moveTo(17.2f, 13.6f); quadTo(20.2f, 14.4f, 20.8f, 18.5f)
+}
+
 /** The Kerma K on its own (the logo's strokes), for monochrome use such as the balance card. */
 val KGlyph: ImageVector = ImageVector.Builder(
     name = "k",
@@ -368,19 +411,12 @@ val KGlyph: ImageVector = ImageVector.Builder(
 /** The Kerma app mark: a coin with a K of two arrows (money out, money in) on Kerma green. */
 @Composable
 fun KermaMark(size: Dp, modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .size(size)
-            .clip(RoundedCornerShape(size * 0.2237f)) // Apple's icon corner ratio
-            .background(Brush.verticalGradient(listOf(Color(0xFF42E695), Color(0xFF0EA371)))),
-        contentAlignment = Alignment.Center,
-    ) {
-        Image(
-            painterResource(R.drawable.ic_launcher_foreground),
-            contentDescription = null,
-            modifier = Modifier.size(size * 1.5f),
-        )
-    }
+    // the app icon itself: the gold K coin on Kerma green
+    Image(
+        painterResource(R.drawable.kerma_mark),
+        contentDescription = null,
+        modifier = modifier.size(size).clip(RoundedCornerShape(size * 0.2237f)), // Apple's icon corner ratio
+    )
 }
 
 // ---------- Building blocks ----------
@@ -397,13 +433,19 @@ fun Modifier.kermaSurface(
     onClickLabel: String? = null,
     shadow: Dp = 10.dp,
 ): Modifier = this
-    .then(if (c.cardShadow.alpha > 0f) Modifier.shadow(shadow, shape, ambientColor = c.cardShadow, spotColor = c.cardShadow) else Modifier)
+    .then(if (c.depthShadow.alpha > 0f && shadow > 0.dp) Modifier.shadow(shadow, shape, ambientColor = c.depthShadow, spotColor = c.depthShadow) else Modifier)
     // clip first so the touch glow stays inside the rounded corners
     .clip(shape)
     // the click sits before the background, so the whole surface (not just its text) presses in
     .then(if (onClick != null) Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick) else Modifier)
-    .background(Brush.verticalGradient(listOf(c.cardTop, c.cardBottom)), shape)
-    .border(0.5.dp, c.rim, shape)
+    // three-stop midtone: lit top, soft middle, deeper bottom
+    .background(Brush.verticalGradient(0f to c.cardTop, 0.45f to c.cardMidtone, 1f to c.cardBottom), shape)
+    // the bevel: a lighter top edge fading into the rim, a darker bottom edge
+    .border(0.75.dp, Brush.verticalGradient(0f to c.bevelTop, 0.2f to c.rim, 0.8f to c.rim, 1f to c.bevelBottom), shape)
+
+/** The page background: the colour of the page with a faint wash at the top. */
+fun Modifier.kermaPage(c: OwedColors): Modifier =
+    background(Brush.verticalGradient(0f to c.bgWashTop, 0.4f to c.bg, 1f to c.bg))
 
 /** iOS "inset grouped" card. [modifier] sizes the card (weight, height); [onClick] makes all of it tappable. */
 @Composable
@@ -500,14 +542,23 @@ fun LargeTitle(
 }
 
 @Composable
-fun Avatar(name: String, color: Color, size: Dp = 40.dp, overdue: Boolean = false, ring: Color = Owed.colors.cardMid) {
+fun Avatar(
+    name: String,
+    color: Color,
+    size: Dp = 40.dp,
+    overdue: Boolean = false,
+    ring: Color = Owed.colors.cardMid,
+    photoId: Long? = null,
+    modifier: Modifier = Modifier,
+) {
+    val photo = rememberPhoto(photoId)
     val initials = name.trim().split(Regex("\\s+"))
         .filter { it.isNotEmpty() }
         .take(2)
         .joinToString("") { it.first().uppercase() }
         .ifEmpty { "?" }
-    Box(Modifier.size(size)) {
-        // iOS-contacts look: soft vertical gradient with white initials
+    Box(modifier.size(size)) {
+        // iOS-contacts look: soft vertical gradient with white initials, or the person's photo
         Box(
             Modifier
                 .fillMaxSize()
@@ -515,7 +566,15 @@ fun Avatar(name: String, color: Color, size: Dp = 40.dp, overdue: Boolean = fals
                 .background(Brush.verticalGradient(listOf(lerp(color, Color.White, 0.30f), color))),
             contentAlignment = Alignment.Center,
         ) {
-            Text(initials, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.38f).sp)
+            if (photo != null) {
+                androidx.compose.foundation.Image(
+                    photo, contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(initials, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = (size.value * 0.38f).sp)
+            }
         }
         // Red dot: something with this person is past its deadline (money lent or borrowed)
         if (overdue) OverdueDot(Modifier.align(Alignment.TopEnd), size = size * 0.3f, ring = ring)
@@ -548,14 +607,14 @@ fun IconBadge(icon: ImageVector, color: Color, size: Dp = 36.dp) {
 
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
-    Text(
+    val tint by animateColorAsState(color, label = "pill")
+    RollingText(
         text,
-        color = color,
-        maxLines = 1,
+        color = tint,
         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
         modifier = modifier
             .clip(CircleShape)
-            .background(color.copy(alpha = 0.14f))
+            .background(tint.copy(alpha = 0.14f))
             .padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }
@@ -563,14 +622,25 @@ fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
 /** Tappable chip; filled when selected. */
 @Composable
 fun Chip(text: String, selected: Boolean, color: Color = Owed.colors.blue, onClick: () -> Unit) {
+    // fill: the colour sweeps in from the start edge when chosen, and drains back out
+    val fill by animateFloatAsState(if (selected) 1f else 0f, tween(if (selected) 260 else 180, easing = FastOutSlowInEasing), label = "chipFill")
+    val fg by animateColorAsState(if (selected) Color.White else color, label = "chipText")
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Text(
         text,
         style = MaterialTheme.typography.labelLarge,
-        color = if (selected) Color.White else color,
+        color = fg,
         maxLines = 1,
         modifier = Modifier
+            .hop(selected)
             .clip(CircleShape)
-            .background(if (selected) color else color.copy(alpha = 0.12f))
+            .drawBehind {
+                drawRect(color.copy(alpha = 0.12f))
+                if (fill > 0f) {
+                    val w = size.width * fill
+                    drawRect(color, topLeft = Offset(if (rtl) size.width - w else 0f, 0f), size = Size(w, size.height))
+                }
+            }
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
     )
@@ -591,7 +661,7 @@ fun SegmentedControl(
     compact: Boolean = false,
 ) {
     val c = Owed.colors
-    Row(
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .height(36.dp)
@@ -599,31 +669,44 @@ fun SegmentedControl(
             .background(c.fill)
             .padding(2.dp)
     ) {
-        options.forEachIndexed { i, label ->
-            val isSel = i == selected
-            val bg by animateColorAsState(if (isSel) c.segment else Color.Transparent, label = "segment")
+        val w = maxWidth / options.size.coerceAtLeast(1)
+        // the white pill glides to the chosen segment, like iOS
+        val x by animateDpAsState(w * selected.coerceAtLeast(0), spring(dampingRatio = 0.78f, stiffness = 520f), label = "seg")
+        if (selected in options.indices) {
             Box(
                 Modifier
-                    .weight(1f)
+                    .offset(x = x)
+                    .width(w)
                     .fillMaxHeight()
-                    .then(if (isSel) Modifier.shadow(1.dp, RoundedCornerShape(8.dp)) else Modifier)
+                    .shadow(1.dp, RoundedCornerShape(8.dp))
                     .clip(RoundedCornerShape(8.dp))
-                    .background(bg)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { onSelect(i) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    label,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
-                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                    color = c.label,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
+                    .background(c.segment)
+            )
+        }
+        Row(Modifier.fillMaxSize()) {
+            options.forEachIndexed { i, label ->
+                val isSel = i == selected
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { onSelect(i) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        style = if (compact) MaterialTheme.typography.labelMedium else MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                        color = c.label,
+                        modifier = Modifier.padding(horizontal = 4.dp).hop(isSel),
+                    )
+                }
             }
         }
     }
@@ -716,11 +799,12 @@ fun CircleIconButton(
     tint: Color = Owed.colors.blue,
     iconSize: Dp = 20.dp,
 ) {
+    // 38 dp to look at, 48 dp to touch (accessibility minimum)
     Box(
-        Modifier.size(38.dp).kermaSurface(Owed.colors, CircleShape, onClick, shadow = 4.dp),
+        Modifier.minimumInteractiveComponentSize().size(38.dp).kermaSurface(Owed.colors, CircleShape, onClick, shadow = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(iconSize))
+        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(iconSize).then(if (icon === PlusIcon) Modifier.plusToCross() else Modifier))
     }
 }
 
@@ -735,53 +819,81 @@ fun ButtonGroup(content: @Composable RowScope.() -> Unit) {
 }
 
 @Composable
-fun GroupButton(icon: ImageVector, contentDescription: String, tint: Color = Owed.colors.blue, onClick: () -> Unit) {
+fun GroupButton(icon: ImageVector, contentDescription: String, tint: Color = Owed.colors.blue, iconModifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(
         Modifier.size(width = 40.dp, height = 32.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription, tint = tint, modifier = iconModifier.size(20.dp))
     }
 }
 
 /** Tinted, rounded action button (like iOS "gray" buttons with a tint). */
 @Composable
-fun TintButton(text: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun TintButton(text: String, color: Color, modifier: Modifier = Modifier, confirm: Boolean = false, onClick: () -> Unit) {
+    var done by remember { mutableStateOf(false) }
+    var taps by remember { mutableIntStateOf(0) }
+    LaunchedEffect(done) {
+        if (done) { kotlinx.coroutines.delay(420); onClick(); done = false }
+    }
+    val bg by animateColorAsState(if (done) color.copy(alpha = 0.28f) else color.copy(alpha = 0.14f), label = "tint")
     Box(
         modifier
             .height(42.dp)
             .clip(RoundedCornerShape(12.dp))
-            .background(color.copy(alpha = 0.14f))
-            .clickable(onClick = onClick),
+            .background(bg)
+            .clickable(enabled = !done) { taps++; if (confirm) done = true else onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text,
-            color = color,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 8.dp),
-        )
+        androidx.compose.animation.AnimatedContent(
+            targetState = done,
+            transitionSpec = {
+                (androidx.compose.animation.scaleIn(spring(dampingRatio = 0.55f, stiffness = 520f), initialScale = 0.6f) + androidx.compose.animation.fadeIn()) togetherWith
+                    androidx.compose.animation.fadeOut(tween(90))
+            },
+            label = "tintDone",
+        ) { isDone ->
+            if (isDone) {
+                DrawnCheck(color, 22.dp)
+            } else {
+                // letter roll: the label's letters roll over one after another on each tap
+                LetterRoll(
+                    text, taps, color = color,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                )
+            }
+        }
     }
 }
 
 /** Apple-Cash-style action: an icon in a soft tinted circle, a short label under it. */
 @Composable
-fun ActionTile(icon: ImageVector, label: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun ActionTile(icon: ImageVector, label: String, color: Color, modifier: Modifier = Modifier, dirX: Float = 0f, dirY: Float = 0f, onClick: () -> Unit) {
     val c = Owed.colors
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    var taps by remember { mutableIntStateOf(0) }
     Column(
         modifier
-            .kermaSurface(c, CardShape, onClick)
+            .then(if (c.depthShadow.alpha > 0f) Modifier.shadow(10.dp, CardShape, ambientColor = c.depthShadow, spotColor = c.depthShadow) else Modifier)
+            .clip(CardShape)
+            .clickable(interactionSource = source, indication = androidx.compose.foundation.LocalIndication.current) { taps++; onClick() }
+            .background(Brush.verticalGradient(0f to c.cardTop, 0.45f to c.cardMidtone, 1f to c.cardBottom), CardShape)
+            .border(0.75.dp, Brush.verticalGradient(0f to c.bevelTop, 0.2f to c.rim, 0.8f to c.rim, 1f to c.bevelBottom), CardShape)
             .padding(top = 14.dp, bottom = 12.dp, start = 6.dp, end = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(36.dp).clip(CircleShape).background(color.copy(alpha = 0.16f)),
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.24f), color.copy(alpha = 0.12f))))
+                .border(0.75.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = if (c.isDark) 0.16f else 0.7f), Color.Transparent)), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
+            RelayIcon(icon, color, trigger = taps, dirX = dirX, dirY = dirY, distance = 8.dp, modifier = Modifier.size(20.dp).tilt(pressed))
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -844,10 +956,12 @@ fun FormField(
 ) {
     val c = Owed.colors
     val focus = LocalFocusManager.current
+    var isFocused by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 50.dp)
+            .traceUnderline(isFocused, c.blue) // tracing line: draws itself under the field you are typing in
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -865,7 +979,7 @@ fun FormField(
                 maxLines = if (singleLine) 1 else 4,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .onFocusChanged { onFocusChange?.invoke(it.isFocused) },
+                    .onFocusChanged { isFocused = it.isFocused; onFocusChange?.invoke(it.isFocused) },
             )
         }
         trailing?.invoke()
@@ -919,16 +1033,17 @@ fun ListRow(
     color: Color = Owed.colors.label,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
+    var taps by remember { mutableIntStateOf(0) }
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clickable { taps++; onClick() }
             .heightIn(min = 50.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, color = color, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        trailing()
+        CompositionLocalProvider(LocalRelay provides taps) { trailing() }
     }
 }
 
@@ -936,20 +1051,24 @@ fun ListRow(
 @Composable
 fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit) {
     val c = Owed.colors
+    var back by remember { mutableIntStateOf(0) }
+    var next by remember { mutableIntStateOf(0) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = c.blue,
-            modifier = Modifier.size(36.dp).clip(CircleShape).clickable { onChange(month.minusMonths(1)) }.padding(4.dp),
+        RelayIcon(
+            Icons.AutoMirrored.Filled.KeyboardArrowLeft, c.blue, trigger = back, dirX = -1f,
+            modifier = Modifier.size(36.dp).clip(CircleShape).clickable { back++; onChange(month.minusMonths(1)) }.padding(4.dp),
         )
-        Text(
-            monthText(month),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.blue,
-            modifier = Modifier.size(36.dp).clip(CircleShape).clickable { onChange(month.plusMonths(1)) }.padding(4.dp),
+        SlideSwitch(month, forward = { a, b -> b > a }, modifier = Modifier.weight(1f)) { m ->
+            Text(
+                monthText(m),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+        }
+        RelayIcon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight, c.blue, trigger = next,
+            modifier = Modifier.size(36.dp).clip(CircleShape).clickable { next++; onChange(month.plusMonths(1)) }.padding(4.dp),
         )
     }
 }
@@ -995,7 +1114,7 @@ fun FeedRow(item: FeedItem, onClick: (() -> Unit)?, showDate: Boolean = true) {
     ) {
         when {
             item.txn != null -> CategoryTile(item.txn.category, tint)
-            item.personName != null -> Avatar(item.personName, tint, size = 36.dp)
+            item.personName != null -> Avatar(item.personName, tint, size = 36.dp, photoId = item.personId)
             else -> IconBadge(if (item.type.cashSign >= 0) ArrowInIcon else ArrowOutIcon, tint)
         }
         Spacer(Modifier.width(12.dp))
@@ -1033,3 +1152,39 @@ fun repeatLabel(code: Int): String = stringResource(
         else -> R.string.repeat_never
     }
 )
+
+/**
+ * One-time tip: a small bubble with a plain-words hint, shown until it is dismissed once.
+ * Each [key] is shown only once on this phone (Settings can show them all again).
+ */
+@Composable
+fun TipBubble(key: String, text: String, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    var visible by remember(key) { mutableStateOf(!app.owed.UiPrefs.tipSeen(ctx, key)) }
+    val c = Owed.colors
+    androidx.compose.animation.AnimatedVisibility(
+        visible,
+        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+        exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(),
+        modifier = modifier,
+    ) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(c.blue.copy(alpha = 0.10f))
+                .border(1.dp, c.blue.copy(alpha = 0.22f), RoundedCornerShape(16.dp))
+                .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Text("💡", style = MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.width(10.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = c.label, modifier = Modifier.weight(1f).padding(top = 1.dp))
+            Text(
+                stringResource(R.string.tip_got_it), color = c.blue, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { app.owed.UiPrefs.markTip(ctx, key); visible = false }.padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+        }
+    }
+}

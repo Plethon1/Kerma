@@ -5,6 +5,8 @@ import android.content.Context
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import app.owed.Contacts
+import app.owed.Photos
+import app.owed.Receipts
 import app.owed.Reminders
 import java.io.File
 import java.security.KeyStore
@@ -39,6 +41,8 @@ object Erase {
         }
         DbFile.forgetOldKey(app)
         app.cacheDir.deleteRecursively()
+        Photos.clear(app)
+        Receipts.clear(app)
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
         AppLock.locked = false
     }

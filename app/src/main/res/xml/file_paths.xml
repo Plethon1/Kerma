@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only two private cache folders are ever shared, one file at a time, with read access granted per use:
+     camera/ (a photo you take for a person) and share/ (a statement image you send). -->
+<paths>
+    <cache-path name="camera" path="camera/" />
+    <cache-path name="share" path="share/" />
+</paths>

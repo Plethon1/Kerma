@@ -34,8 +34,8 @@ abstract class OwedDao {
     abstract fun settings(): Flow<List<Setting>>
 
     // ---- lookups
-    @Query("SELECT * FROM people WHERE name = :name COLLATE NOCASE LIMIT 1")
-    abstract suspend fun personByName(name: String): Person?
+    @Query("SELECT * FROM people WHERE name = :name COLLATE NOCASE AND book = :book LIMIT 1")
+    abstract suspend fun personByName(name: String, book: Int = Book.PERSONAL): Person?
 
     @Query("SELECT * FROM debts WHERE id = :id")
     abstract suspend fun debt(id: Long): Debt?
@@ -73,13 +73,36 @@ abstract class OwedDao {
 
     /** Finds or creates the person and inserts the debt in one transaction. */
     @Transaction
-    open suspend fun addDebt(name: String, personId: Long?, debt: Debt): Long {
+    open suspend fun addDebt(name: String, personId: Long?, debt: Debt, book: Int = Book.PERSONAL): Long {
         val clean = name.trim()
         val pid = personId
-            ?: personByName(clean)?.id
-            ?: insertPerson(Person(name = clean))
+            ?: personByName(clean, book)?.id
+            ?: insertPerson(Person(name = clean, book = book))
         return insertDebt(debt.copy(personId = pid))
     }
+
+    /**
+     * Moves an amount out of a group into Who Owes Me / I Owe, in one step: a normal debt named
+     * after the group, and a matching group payment that points at it (so it counts only once).
+     * Returns the new debt id.
+     */
+    @Transaction
+    open suspend fun moveGroupOwe(o: GroupOwe, book: Int, now: Long, today: Long): Long {
+        val debtId = addDebt(
+            o.name, null,
+            Debt(personId = 0, title = o.groupName, amountCents = o.cents, currency = o.currency,
+                theyOweMe = o.theyOweMe, createdAt = now, cashMoved = false),
+            book,
+        )
+        insertSettlement(GroupSettlement(groupId = o.groupId, fromMember = o.transfer.from, toMember = o.transfer.to,
+            amountCents = o.cents, date = today, debtId = debtId))
+        return debtId
+    }
+
+    @Query("SELECT * FROM group_settlements WHERE debtId IN (:ids)") abstract suspend fun settlementsForDebts(ids: List<Long>): List<GroupSettlement>
+    @Query("DELETE FROM group_settlements WHERE debtId IN (:ids)") abstract suspend fun deleteSettlementsForDebts(ids: List<Long>)
+    @Query("UPDATE `groups` SET archived = :archived WHERE id = :id") abstract suspend fun setGroupArchived(id: Long, archived: Boolean)
+    @Query("DELETE FROM settings WHERE `key` = :key") abstract suspend fun deleteSetting(key: String)
 
     /** Returns false (and writes nothing) if it would overpay the debt. */
     @Transaction
@@ -176,6 +199,96 @@ abstract class OwedDao {
         return r.newTxns.size
     }
 
+    // ---- repeating debts
+    @Query("SELECT * FROM debts WHERE `repeat` != 0")
+    abstract suspend fun repeatingDebts(): List<Debt>
+
+    @Query("UPDATE debts SET `repeat` = 0 WHERE id IN (:ids)")
+    abstract suspend fun clearDebtRepeat(ids: List<Long>)
+
+    @Transaction
+    open suspend fun rollForwardDebts(today: Long): Int {
+        val r = app.owed.data.rollForwardDebts(repeatingDebts(), today)
+        if (r.newDebts.isEmpty()) return 0
+        clearDebtRepeat(r.clearRepeatIds)
+        insertDebts(r.newDebts)
+        return r.newDebts.size
+    }
+
+    @Transaction
+    open suspend fun addPayments(items: List<Payment>) { insertPayments(items) }
+
+    // ---- groups
+    @Query("SELECT * FROM `groups`") abstract fun groups(): Flow<List<Group>>
+    @Query("SELECT * FROM group_members") abstract fun groupMembers(): Flow<List<GroupMember>>
+    @Query("SELECT * FROM group_expenses") abstract fun groupExpenses(): Flow<List<GroupExpense>>
+    @Query("SELECT * FROM group_shares") abstract fun groupShares(): Flow<List<GroupShare>>
+    @Query("SELECT * FROM group_settlements") abstract fun groupSettlements(): Flow<List<GroupSettlement>>
+    @Query("SELECT * FROM group_payers") abstract fun groupPayers(): Flow<List<GroupPayer>>
+
+    @Insert abstract suspend fun insertGroup(g: Group): Long
+    @Insert abstract suspend fun insertMembers(items: List<GroupMember>): List<Long>
+    @Insert abstract suspend fun insertGroupExpense(e: GroupExpense): Long
+    @Insert abstract suspend fun insertShares(items: List<GroupShare>)
+    @Insert abstract suspend fun insertPayers(items: List<GroupPayer>)
+    @Query("DELETE FROM group_payers WHERE expenseId = :expenseId") abstract suspend fun clearPayers(expenseId: Long)
+    @Insert abstract suspend fun insertSettlement(s: GroupSettlement): Long
+    @Update abstract suspend fun updateGroup(g: Group)
+    @Update abstract suspend fun updateGroupExpense(e: GroupExpense)
+    @Delete abstract suspend fun deleteGroup(g: Group)
+    @Delete abstract suspend fun deleteGroupExpense(e: GroupExpense)
+    @Delete abstract suspend fun deleteSettlement(s: GroupSettlement)
+    @Query("DELETE FROM group_shares WHERE expenseId = :expenseId") abstract suspend fun clearShares(expenseId: Long)
+    @Query("DELETE FROM group_members WHERE id = :id") abstract suspend fun deleteMember(id: Long)
+
+    @Transaction
+    open suspend fun createGroup(group: Group, me: String, others: List<String>): Long {
+        val id = insertGroup(group)
+        insertMembers(listOf(GroupMember(groupId = id, name = me, isMe = true)) + others.map { GroupMember(groupId = id, name = it) })
+        return id
+    }
+
+    /** Saves an expense, who shares it and (when several) who paid it, as one step. */
+    @Transaction
+    open suspend fun saveGroupExpense(e: GroupExpense, shares: List<GroupShare>, payers: List<GroupPayer> = emptyList()): Long {
+        val id = if (e.id == 0L) insertGroupExpense(e) else { updateGroupExpense(e); clearShares(e.id); clearPayers(e.id); e.id }
+        insertShares(shares.map { it.copy(id = 0, expenseId = id) })
+        insertPayers(payers.map { it.copy(id = 0, expenseId = id) })
+        return id
+    }
+
+    /** Undo for a deleted expense: back with its own id, so its receipt photo comes back too. */
+    @Transaction
+    open suspend fun restoreGroupExpense(e: GroupExpense, shares: List<GroupShare>, payers: List<GroupPayer>) {
+        insertGroupExpenses(listOf(e))
+        insertShares(shares)
+        insertPayers(payers)
+    }
+
+    @Query("DELETE FROM group_settlements WHERE id = :id") abstract suspend fun deleteSettlementById(id: Long)
+
+    /** Undo for a deleted group: puts it back exactly as it was. */
+    @Transaction
+    open suspend fun replaceGroup(g: GroupUi) {
+        insertGroups(listOf(g.group))
+        insertMembers(g.members)
+        insertGroupExpenses(g.expenses)
+        insertShares(g.shares)
+        insertPayers(g.payers)
+        insertSettlements(g.settlements)
+    }
+
+    @Query("SELECT * FROM `groups`") abstract suspend fun allGroups(): List<Group>
+    @Query("SELECT * FROM group_payers") abstract suspend fun allPayers(): List<GroupPayer>
+    @Query("SELECT * FROM group_members") abstract suspend fun allMembers(): List<GroupMember>
+    @Query("SELECT * FROM group_expenses") abstract suspend fun allGroupExpenses(): List<GroupExpense>
+    @Query("SELECT * FROM group_shares") abstract suspend fun allShares(): List<GroupShare>
+    @Query("SELECT * FROM group_settlements") abstract suspend fun allSettlements(): List<GroupSettlement>
+    @Query("DELETE FROM `groups`") abstract suspend fun clearGroups() // cascades to members, expenses, shares, settlements
+    @Insert abstract suspend fun insertGroups(items: List<Group>)
+    @Insert abstract suspend fun insertGroupExpenses(items: List<GroupExpense>)
+    @Insert abstract suspend fun insertSettlements(items: List<GroupSettlement>)
+
     @Query("SELECT value FROM settings WHERE `key` = :key")
     abstract suspend fun setting(key: String): String?
 
@@ -202,19 +315,30 @@ abstract class OwedDao {
         payments: List<Payment>,
         txns: List<Txn>,
         settings: List<Setting>,
+        groups: GroupData = GroupData(),
     ) {
-        clearPeople(); clearTxns(); clearSettings()
+        clearPeople(); clearTxns(); clearSettings(); clearGroups()
         insertPeople(people)
         insertDebts(debts)
         insertPayments(payments)
         insertTxns(txns)
         insertSettings(settings)
+        insertGroups(groups.groups)
+        insertMembers(groups.members)
+        insertGroupExpenses(groups.expenses)
+        insertShares(groups.shares)
+        insertPayers(groups.payers)
+        insertSettlements(groups.settlements)
     }
 }
 
 @Database(
-    entities = [Person::class, Debt::class, Payment::class, Txn::class, Setting::class],
-    version = 3,
+    entities = [
+        Person::class, Debt::class, Payment::class, Txn::class, Setting::class,
+        Group::class, GroupMember::class, GroupExpense::class, GroupShare::class, GroupSettlement::class,
+        GroupPayer::class,
+    ],
+    version = 6,
     exportSchema = true,
 )
 abstract class OwedDatabase : RoomDatabase() {
@@ -252,11 +376,70 @@ abstract class OwedDatabase : RoomDatabase() {
             }
         }
 
+        /** v3 → v4: repeating debts, "remind until paid", and groups. Additive only. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `debts` ADD COLUMN `repeat` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `debts` ADD COLUMN `remindEvery` INTEGER NOT NULL DEFAULT 0")
+                V4_TABLES.forEach { db.execSQL(it) }
+            }
+        }
+
+        /** v4 → v5: several people can pay one group expense; each debt can have its own deadline reminder. Additive only. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `debts` ADD COLUMN `remindLead` INTEGER NOT NULL DEFAULT -1")
+                V5_TABLES.forEach { db.execSQL(it) }
+            }
+        }
+
+        /** v5 → v6: personal / business books, tags, archived groups, group debts moved to your lists. Additive only. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `people` ADD COLUMN `book` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `book` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `transactions` ADD COLUMN `tags` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `debts` ADD COLUMN `tags` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `groups` ADD COLUMN `book` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `groups` ADD COLUMN `archived` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `group_settlements` ADD COLUMN `debtId` INTEGER")
+            }
+        }
+
         // No fallbackToDestructiveMigration(): a missing migration crashes loudly
         // instead of silently wiping the user's financial records.
         fun build(context: Context): OwedDatabase =
             Room.databaseBuilder(context, OwedDatabase::class.java, "owed.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }
+
+/** Everything in the groups tables, for backups. */
+data class GroupData(
+    val groups: List<Group> = emptyList(),
+    val members: List<GroupMember> = emptyList(),
+    val expenses: List<GroupExpense> = emptyList(),
+    val shares: List<GroupShare> = emptyList(),
+    val settlements: List<GroupSettlement> = emptyList(),
+    val payers: List<GroupPayer> = emptyList(),
+)
+
+/** Filled in from Room's own schema (schemas/…/4.json) so the migration matches it exactly. */
+internal val V4_TABLES: List<String> = listOf(
+    "CREATE TABLE IF NOT EXISTS `groups` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `currency` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS `group_members` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `groupId` INTEGER NOT NULL, `name` TEXT NOT NULL, `isMe` INTEGER NOT NULL, FOREIGN KEY(`groupId`) REFERENCES `groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_group_members_groupId` ON `group_members` (`groupId`)",
+    "CREATE TABLE IF NOT EXISTS `group_expenses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `groupId` INTEGER NOT NULL, `title` TEXT NOT NULL, `amountCents` INTEGER NOT NULL, `paidBy` INTEGER NOT NULL, `date` INTEGER NOT NULL, `split` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`groupId`) REFERENCES `groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_group_expenses_groupId` ON `group_expenses` (`groupId`)",
+    "CREATE TABLE IF NOT EXISTS `group_shares` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `expenseId` INTEGER NOT NULL, `memberId` INTEGER NOT NULL, `value` INTEGER NOT NULL, FOREIGN KEY(`expenseId`) REFERENCES `group_expenses`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_group_shares_expenseId` ON `group_shares` (`expenseId`)",
+    "CREATE TABLE IF NOT EXISTS `group_settlements` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `groupId` INTEGER NOT NULL, `fromMember` INTEGER NOT NULL, `toMember` INTEGER NOT NULL, `amountCents` INTEGER NOT NULL, `date` INTEGER NOT NULL, FOREIGN KEY(`groupId`) REFERENCES `groups`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_group_settlements_groupId` ON `group_settlements` (`groupId`)",
+)
+
+/** Filled in from Room's own schema (schemas/…/5.json) so the migration matches it exactly. */
+internal val V5_TABLES: List<String> = listOf(
+    "CREATE TABLE IF NOT EXISTS `group_payers` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `expenseId` INTEGER NOT NULL, `memberId` INTEGER NOT NULL, `amountCents` INTEGER NOT NULL, FOREIGN KEY(`expenseId`) REFERENCES `group_expenses`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+    "CREATE INDEX IF NOT EXISTS `index_group_payers_expenseId` ON `group_payers` (`expenseId`)",
+)

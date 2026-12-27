@@ -1,5 +1,10 @@
 package app.owed.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import app.owed.Reminders
+import app.owed.data.RemindLead
+import androidx.compose.ui.graphics.Color
+import androidx.compose.animation.togetherWith
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
@@ -91,8 +96,9 @@ import app.owed.ui.theme.directionTint
 import java.time.LocalDate
 
 private const val DAY_MS = 86_400_000L
-private const val PREFS = "ui"
-private const val LAST_CURRENCY = "last_currency"
+internal const val SHEET_PREFS = "ui"
+private const val PREFS = SHEET_PREFS
+internal const val LAST_CURRENCY = "last_currency"
 
 /** Keeps digits and decimal separators (and a leading minus when allowed). */
 private fun cleanAmount(s: String, allowMinus: Boolean = false): String {
@@ -101,29 +107,59 @@ private fun cleanAmount(s: String, allowMinus: Boolean = false): String {
 }
 
 /** Cents → keypad text in the current language ("12,5" in Greek, "12.5" in English). */
-private fun keypadText(cents: Long, cur: String, sep: Char): String = Money.plain(cents, cur).replace('.', sep)
+internal fun keypadText(cents: Long, cur: String, sep: Char): String = Money.plain(cents, cur).replace('.', sep)
 
 // ---------------------------------------------------------------- shared pieces
 
 /** iOS sheet header: Cancel · Title · Save */
 @Composable
-private fun SheetHeader(title: String, canSave: Boolean, onCancel: () -> Unit, onSave: () -> Unit) {
+internal fun SheetHeader(
+    title: String,
+    canSave: Boolean,
+    onCancel: () -> Unit,
+    beforeSave: ((proceed: () -> Unit) -> Unit)? = null,
+    onSave: () -> Unit,
+) {
     val c = Owed.colors
+    // "Save" becomes a green "✓ Saved" for a moment, then the sheet closes
+    var done by remember { mutableStateOf(false) }
+    LaunchedEffect(done) { if (done) { kotlinx.coroutines.delay(380); onSave() } }
     Box(Modifier.fillMaxWidth().height(44.dp)) {
         Text(
             stringResource(R.string.cancel),
             color = c.blue,
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.align(Alignment.CenterStart).clickable(onClick = onCancel),
+            modifier = Modifier.align(Alignment.CenterStart).clickable(enabled = !done, onClick = onCancel),
         )
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.Center))
-        Text(
-            stringResource(R.string.save),
-            color = if (canSave) c.blue else c.tertiary,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.align(Alignment.CenterEnd).clickable(enabled = canSave, onClick = onSave),
-        )
+        androidx.compose.animation.AnimatedContent(
+            targetState = done,
+            transitionSpec = {
+                (androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 520f), initialScale = 0.6f) +
+                    androidx.compose.animation.fadeIn()) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90))
+            },
+            label = "save",
+            modifier = Modifier.align(Alignment.CenterEnd),
+        ) { isDone ->
+            if (isDone) {
+                Row(
+                    Modifier.clip(CircleShape).background(c.green).padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DrawnCheck(Color.White, 16.dp)
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.saved), color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                Text(
+                    stringResource(R.string.save),
+                    color = if (canSave) c.blue else c.tertiary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable(enabled = canSave) { if (beforeSave != null) beforeSave { done = true } else done = true },
+                )
+            }
+        }
     }
 }
 
@@ -134,7 +170,7 @@ private fun SheetHeader(title: String, canSave: Boolean, onCancel: () -> Unit, o
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SheetFrame(
+internal fun SheetFrame(
     onDismiss: () -> Unit,
     dirty: Boolean = false,
     bottom: @Composable () -> Unit = {},
@@ -154,6 +190,7 @@ private fun SheetFrame(
         },
     )
     val close: () -> Unit = { if (isDirty) askDiscard = true else onDismiss() }
+    TrackSheetOpen() // the + buttons turn into × while this is open
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -186,7 +223,7 @@ private fun SheetFrame(
 }
 
 @Composable
-private fun DateRow(label: String, day: Long?, onClick: () -> Unit, onClear: (() -> Unit)?) {
+internal fun DateRow(label: String, day: Long?, onClick: () -> Unit, onClear: (() -> Unit)?) {
     val c = Owed.colors
     ListRow(label, onClick = onClick) {
         if (day != null) {
@@ -208,7 +245,7 @@ private fun DateRow(label: String, day: Long?, onClick: () -> Unit, onClear: (()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DatePick(initialDay: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
+internal fun DatePick(initialDay: Long, onPick: (Long) -> Unit, onDismiss: () -> Unit) {
     val state = rememberDatePickerState(initialSelectedDateMillis = initialDay * DAY_MS)
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -225,7 +262,7 @@ private fun DatePick(initialDay: Long, onPick: (Long) -> Unit, onDismiss: () -> 
 }
 
 @Composable
-private fun ErrorText(text: String) {
+internal fun ErrorText(text: String) {
     Text(
         text,
         color = Owed.colors.red,
@@ -263,7 +300,9 @@ fun DebtSheet(
     initialTheyOweMe: Boolean,
     editing: DebtUi?,
     onDismiss: () -> Unit,
-    onSave: (name: String, personId: Long?, debt: Debt) -> Unit,
+    onSave: (name: String, personId: Long?, debt: Debt, receipt: ByteArray?, removeReceipt: Boolean) -> Unit,
+    knownTags: List<String> = emptyList(),
+    history: List<Long> = emptyList(),
 ) {
     val c = Owed.colors
     val ctx = LocalContext.current
@@ -286,7 +325,25 @@ fun DebtSheet(
     var note by rememberSaveable { mutableStateOf(e?.note ?: "") }
     var day by rememberSaveable { mutableStateOf(e?.let { millisToEpochDay(it.createdAt) } ?: today.toEpochDay()) }
     var due by rememberSaveable { mutableStateOf(e?.dueDate) }
-    var cashMoved by rememberSaveable { mutableStateOf(e?.cashMoved ?: false) }
+    // new entries count as cash from / into your balance; switch off for bills or services
+    var cashMoved by rememberSaveable { mutableStateOf(e?.cashMoved ?: true) }
+    var debtRepeat by rememberSaveable { mutableStateOf(e?.repeat?.let { Repeat.kind(it) } ?: Repeat.NONE) }
+    var remindEvery by rememberSaveable { mutableStateOf(e?.remindEvery ?: 0) }
+    var remindLead by rememberSaveable { mutableStateOf(e?.remindLead ?: RemindLead.SETTINGS) }
+    var tags by rememberSaveable { mutableStateOf(e?.tags ?: "") }
+    val business = !LocalSimple.current
+    var newReceipt by remember { mutableStateOf<ByteArray?>(null) }
+    var dropReceipt by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf(false) }
+    val picker = rememberReceiptPicker { newReceipt = it; dropReceipt = false; haptics.tick() }
+    val receipt = rememberReceipt(if (dropReceipt || e == null) null else app.owed.Receipts.debtKey(e.id), newReceipt, max = 320)
+    var leadOpen by remember { mutableStateOf(false) }
+    var remindersOn by remember { mutableStateOf(Reminders.isOn(ctx) && !Reminders.needsPermission(ctx)) }
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) { Reminders.setOn(ctx, true); remindersOn = true; haptics.success() }
+    }
+    var repeatOpen by remember { mutableStateOf(false) }
+    var remindOpen by remember { mutableStateOf(false) }
     var more by rememberSaveable { mutableStateOf(editing != null) }
     var pickingDay by remember { mutableStateOf(false) }
     var pickingDue by remember { mutableStateOf(false) }
@@ -333,11 +390,14 @@ fun DebtSheet(
     val belowPaid = cents != null && cents < alreadyPaid
     val canSave = !saved && (editing != null || name.isNotBlank()) && cents != null && !belowPaid
     val currencyLocked = editing != null && editing.payments.isNotEmpty()
+    val (checkAmount, amountDialog) = rememberAmountCheck(cents, currency, history)
 
     val dirty = !saved && if (e == null) {
         amount.isNotEmpty() || title.isNotBlank() || note.isNotBlank() || (preset == null && name.isNotBlank())
     } else {
-        cents != e.amountCents || title != e.title || note != e.note || due != e.dueDate || cashMoved != e.cashMoved
+        cents != e.amountCents || title != e.title || note != e.note || due != e.dueDate || cashMoved != e.cashMoved ||
+            debtRepeat != Repeat.kind(e.repeat) || remindEvery != e.remindEvery || remindLead != e.remindLead || tags != e.tags ||
+            newReceipt != null || dropReceipt
     }
     SheetFrame(
         onDismiss = onDismiss,
@@ -353,6 +413,7 @@ fun DebtSheet(
             title = stringResource(if (editing != null) R.string.edit_debt else R.string.add_debt),
             canSave = canSave,
             onCancel = close,
+            beforeSave = checkAmount,
             onSave = {
                 saved = true
                 haptics.success()
@@ -375,7 +436,12 @@ fun DebtSheet(
                         dueDate = due,
                         note = note.trim(),
                         cashMoved = cashMoved,
+                        repeat = Repeat.encode(debtRepeat, LocalDate.ofEpochDay(day).dayOfMonth),
+                        remindEvery = remindEvery,
+                        remindLead = remindLead,
+                        tags = app.owed.data.parseTags(tags).joinToString(", "),
                     ),
+                    newReceipt, dropReceipt && newReceipt == null,
                 )
             },
         )
@@ -435,6 +501,9 @@ fun DebtSheet(
                 placeholder = stringResource(R.string.what_for),
                 keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 onFocusChange = { focused["title"] = it },
+                trailing = if (business) ({
+                    ReceiptTrailing(receipt, picker.takePhoto, picker.choose, { viewing = true }, { newReceipt = null; dropReceipt = true })
+                }) else null,
             )
         }
 
@@ -459,7 +528,7 @@ fun DebtSheet(
                                 .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Avatar(p.name, tint, size = 26.dp)
+                            Avatar(p.name, tint, size = 26.dp, photoId = p.id)
                             Spacer(Modifier.width(6.dp))
                             Text(p.name, style = MaterialTheme.typography.labelLarge)
                         }
@@ -487,7 +556,25 @@ fun DebtSheet(
         Spacer(Modifier.height(10.dp))
         ChipRow(stringArrayResource(R.array.quick_descriptions).toList(), selected = title) { title = it }
 
-        Spacer(Modifier.height(8.dp))
+        // Cash from / into my balance: on by default, always in view (it changes the balance)
+        Spacer(Modifier.height(14.dp))
+        GroupedCard {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(if (theyOweMe) R.string.cash_lent else R.string.cash_borrowed),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                IosSwitch(cashMoved) { cashMoved = it; haptics.tick() }
+            }
+        }
+        SectionFooter(stringResource(if (theyOweMe) R.string.cash_lent_hint else R.string.cash_borrowed_hint))
+
+        Spacer(Modifier.height(4.dp))
         Disclosure(stringResource(R.string.more_options), more) { more = !more; focus.clearFocus() }
 
         AnimatedVisibility(more) {
@@ -510,6 +597,18 @@ fun DebtSheet(
                         }
                     }
                     RowSeparator()
+                    // Repeat: a new entry on each date (rent you owe a friend every month)
+                    ListRow(stringResource(R.string.repeat), onClick = { repeatOpen = true }) {
+                        Box {
+                            PopUpLabel(stringResource((REPEATS.firstOrNull { it.first == debtRepeat } ?: REPEATS[0]).second))
+                            IosMenu(expanded = repeatOpen, onDismiss = { repeatOpen = false }) {
+                                REPEATS.forEach { (k, label) ->
+                                    MenuChoice(stringResource(label), selected = debtRepeat == k) { debtRepeat = k; repeatOpen = false; haptics.tick() }
+                                }
+                            }
+                        }
+                    }
+                    RowSeparator()
                     FormField(
                         value = note,
                         onChange = { note = it },
@@ -518,29 +617,78 @@ fun DebtSheet(
                         singleLine = false,
                         onFocusChange = { focused["note"] = it },
                     )
-                }
-                Spacer(Modifier.height(16.dp))
-                GroupedCard {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(if (theyOweMe) R.string.cash_lent else R.string.cash_borrowed),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
+                    if (business) {
+                        RowSeparator()
+                        FormField(
+                            value = tags,
+                            onChange = { tags = it },
+                            placeholder = stringResource(R.string.tags_hint),
+                            onFocusChange = { focused["tags"] = it },
                         )
-                        Spacer(Modifier.width(12.dp))
-                        IosSwitch(cashMoved) { cashMoved = it }
                     }
                 }
-                SectionFooter(stringResource(if (theyOweMe) R.string.cash_lent_hint else R.string.cash_borrowed_hint))
+                if (business) TagSuggestions(tags, knownTags, tint) { tags = it }
+
+                // This debt's own reminders
+                SectionHeader(stringResource(R.string.debt_reminders))
+                GroupedCard {
+                    if (due != null) {
+                        // deadline: as in Settings, off, or its own lead time
+                        ListRow(stringResource(R.string.deadline_reminder), onClick = { leadOpen = true }) {
+                            Box {
+                                PopUpLabel(stringResource((LEADS.firstOrNull { it.first == remindLead } ?: LEADS[0]).second))
+                                IosMenu(expanded = leadOpen, onDismiss = { leadOpen = false }) {
+                                    LEADS.forEach { (k, label) ->
+                                        MenuChoice(stringResource(label), selected = remindLead == k) { remindLead = k; leadOpen = false; haptics.tick() }
+                                    }
+                                }
+                            }
+                        }
+                        RowSeparator()
+                    }
+                    // Keep reminding until it is paid
+                    ListRow(stringResource(R.string.remind_until_paid), onClick = { remindOpen = true }) {
+                        Box {
+                            PopUpLabel(stringResource((REMINDS.firstOrNull { it.first == remindEvery } ?: REMINDS[0]).second))
+                            IosMenu(expanded = remindOpen, onDismiss = { remindOpen = false }) {
+                                REMINDS.forEach { (k, label) ->
+                                    MenuChoice(stringResource(label), selected = remindEvery == k) { remindEvery = k; remindOpen = false; haptics.tick() }
+                                }
+                            }
+                        }
+                    }
+                }
+                SectionFooter(
+                    stringResource(if (due != null && remindLead >= 0) R.string.deadline_reminder_footer else R.string.remind_footer)
+                )
+                // a reminder was chosen but reminders are off in Settings: say so, and offer to turn them on here
+                val wantsReminder = remindEvery > 0 || (due != null && remindLead >= 0)
+                AnimatedVisibility(wantsReminder && !remindersOn) {
+                    GroupedCard(Modifier.padding(top = 8.dp)) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(stringResource(R.string.reminders_off_warning), style = MaterialTheme.typography.bodyMedium, color = c.orange)
+                            Spacer(Modifier.height(10.dp))
+                            TintButton(stringResource(R.string.reminders_turn_on), c.blue, Modifier.fillMaxWidth()) {
+                                if (Reminders.needsPermission(ctx) && android.os.Build.VERSION.SDK_INT >= 33) {
+                                    askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    Reminders.setOn(ctx, true); remindersOn = true; haptics.success()
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 
     if (pickingDay) DatePick(day, { day = it }, { pickingDay = false })
     if (pickingDue) DatePick(due ?: today.plusWeeks(1).toEpochDay(), { due = it }, { pickingDue = false })
+    if (viewing && receipt != null) {
+        val full = rememberReceipt(if (dropReceipt || e == null) null else app.owed.Receipts.debtKey(e.id), newReceipt, max = 1600)
+        ReceiptViewer(full ?: receipt) { viewing = false }
+    }
+    amountDialog()
 }
 
 // ---------------------------------------------------------------- repayment: add / edit
@@ -641,8 +789,10 @@ fun TxnSheet(
     customIncome: List<String>,
     customExpense: List<String>,
     onDismiss: () -> Unit,
-    onSave: (Txn) -> Unit,
+    onSave: (Txn, ByteArray?, Boolean) -> Unit,
     onDelete: (Txn) -> Unit,
+    knownTags: List<String> = emptyList(),
+    history: List<Long> = emptyList(),
 ) {
     val c = Owed.colors
     val ctx = LocalContext.current
@@ -661,6 +811,14 @@ fun TxnSheet(
     var repeatKind by rememberSaveable { mutableIntStateOf(Repeat.kind(editing?.repeat ?: 0)) }
     var day by rememberSaveable { mutableStateOf(editing?.date ?: today.toEpochDay()) }
     var note by rememberSaveable { mutableStateOf(editing?.note ?: "") }
+    var tags by rememberSaveable { mutableStateOf(editing?.tags ?: "") }
+    var tagsFocused by remember { mutableStateOf(false) }
+    val business = !LocalSimple.current
+    var newReceipt by remember { mutableStateOf<ByteArray?>(null) }
+    var dropReceipt by remember { mutableStateOf(false) }
+    var viewing by remember { mutableStateOf(false) }
+    val picker = rememberReceiptPicker { newReceipt = it; dropReceipt = false; haptics.tick() }
+    val receipt = rememberReceipt(if (dropReceipt || editing == null) null else app.owed.Receipts.txnKey(editing.id), newReceipt, max = 320)
     var picking by remember { mutableStateOf(false) }
     var repeatMenu by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
@@ -683,13 +841,14 @@ fun TxnSheet(
     val cents = Money.parse(amount, currency)
     val canSave = !saved && cents != null && cat.isNotBlank()
     val tint = if (kind == 0) c.income else c.expense
+    val (checkAmount, amountDialog) = rememberAmountCheck(cents, currency, history)
 
     SheetFrame(
         onDismiss = onDismiss,
-        dirty = !saved && (if (editing == null) amount.isNotEmpty() || note.isNotBlank()
-            else cents != editing.amountCents || note != editing.note || day != editing.date || cat != editing.category),
+        dirty = !saved && (newReceipt != null || dropReceipt || if (editing == null) amount.isNotEmpty() || note.isNotBlank()
+            else cents != editing.amountCents || note != editing.note || day != editing.date || cat != editing.category || tags != editing.tags),
         bottom = {
-            if (!noteFocused && !nameFocused) {
+            if (!noteFocused && !nameFocused && !tagsFocused) {
                 val dec = Money.digits(currency)
                 Keypad(dec) { amount = keypadInput(amount, it, sep, dec) }
             }
@@ -699,6 +858,7 @@ fun TxnSheet(
             title = stringResource(if (editing != null) R.string.edit_transaction else R.string.add_transaction),
             canSave = canSave,
             onCancel = close,
+            beforeSave = checkAmount,
             onSave = {
                 saved = true
                 haptics.success()
@@ -714,7 +874,10 @@ fun TxnSheet(
                         note = note,
                         createdAt = editing?.createdAt ?: System.currentTimeMillis(),
                         repeat = Repeat.encode(repeatKind, LocalDate.ofEpochDay(day).dayOfMonth),
-                    )
+                        book = editing?.book ?: 0,
+                        tags = tags,
+                    ),
+                    newReceipt, dropReceipt && newReceipt == null,
                 )
             },
         )
@@ -782,8 +945,21 @@ fun TxnSheet(
                 placeholder = stringResource(R.string.description),
                 keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 onFocusChange = { noteFocused = it },
+                trailing = if (business) ({
+                    ReceiptTrailing(receipt, picker.takePhoto, picker.choose, { viewing = true }, { newReceipt = null; dropReceipt = true })
+                }) else null,
             )
+            if (business) {
+                RowSeparator()
+                FormField(
+                    value = tags,
+                    onChange = { tags = it },
+                    placeholder = stringResource(R.string.tags_hint),
+                    onFocusChange = { tagsFocused = it },
+                )
+            }
         }
+        if (business) TagSuggestions(tags, knownTags, tint) { tags = it }
         if (repeatKind != Repeat.NONE) SectionFooter(stringResource(R.string.repeat_hint))
         if (day > today.toEpochDay()) {
             SectionFooter(
@@ -803,7 +979,28 @@ fun TxnSheet(
     }
 
     if (picking) DatePick(day, { day = it }, { picking = false })
+    if (viewing && receipt != null) {
+        val full = rememberReceipt(if (dropReceipt || editing == null) null else app.owed.Receipts.txnKey(editing.id), newReceipt, max = 1600)
+        ReceiptViewer(full ?: receipt) { viewing = false }
+    }
+    amountDialog()
 }
+
+private val LEADS = listOf(
+    RemindLead.SETTINGS to R.string.lead_settings,
+    RemindLead.OFF to R.string.remind_off,
+    0 to R.string.lead_0,
+    1 to R.string.lead_1,
+    3 to R.string.lead_3,
+    7 to R.string.lead_7,
+)
+
+private val REMINDS = listOf(
+    0 to R.string.remind_off,
+    1 to R.string.remind_daily,
+    7 to R.string.remind_weekly,
+    30 to R.string.remind_monthly,
+)
 
 private val REPEATS = listOf(
     Repeat.NONE to R.string.repeat_never,
@@ -866,7 +1063,7 @@ fun WelcomeSheet(onDone: (currency: String, openingCents: Long) -> Unit, onSkip:
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        TintButton(stringResource(R.string.skip), c.gray, Modifier.weight(1f), onSkip)
+                        TintButton(stringResource(R.string.skip), c.gray, Modifier.weight(1f), onClick = onSkip)
                         Box(
                             Modifier
                                 .weight(2f)
@@ -949,4 +1146,70 @@ fun WelcomeSheet(onDone: (currency: String, openingCents: Long) -> Unit, onSkip:
             }
         }
     }
+}
+
+// ---------------------------------------------------------------- shared: tags, receipt, unusual amounts
+
+/** Tags or projects for an entry ("work, trip"), with one-tap suggestions from tags used before. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TagSuggestions(tags: String, known: List<String>, color: Color, onChange: (String) -> Unit) {
+    val have = app.owed.data.parseTags(tags).map { it.lowercase() }.toSet()
+    val more = known.filter { it.lowercase() !in have }.take(8)
+    if (more.isEmpty()) return
+    Spacer(Modifier.height(8.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        more.forEach { t ->
+            Chip("#$t", false, color) {
+                onChange((app.owed.data.parseTags(tags) + t).joinToString(", "))
+            }
+        }
+    }
+}
+
+/** The receipt button at the end of a field: a camera sign, or the picture itself once there is one. */
+@Composable
+internal fun ReceiptTrailing(
+    receipt: androidx.compose.ui.graphics.ImageBitmap?,
+    onTake: () -> Unit,
+    onChoose: () -> Unit,
+    onView: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val c = Owed.colors
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        if (receipt != null) {
+            androidx.compose.foundation.Image(receipt, stringResource(R.string.receipt), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).clickable { menu = true })
+        } else {
+            Icon(ReceiptIcon, stringResource(R.string.receipt_add), tint = c.blue,
+                modifier = Modifier.size(36.dp).clip(CircleShape).clickable { menu = true }.padding(7.dp))
+        }
+        IosMenu(menu, onDismiss = { menu = false }) {
+            if (receipt != null) MenuChoice(stringResource(R.string.receipt), false) { menu = false; onView() }
+            MenuChoice(stringResource(R.string.photo_take), false) { menu = false; onTake() }
+            MenuChoice(stringResource(R.string.photo_choose), false) { menu = false; onChoose() }
+            if (receipt != null) MenuChoice(stringResource(R.string.receipt_remove), false) { menu = false; onRemove() }
+        }
+    }
+}
+
+/** "€5,000.00 – is that right?" before saving an amount far above what you usually enter. */
+@Composable
+internal fun rememberAmountCheck(cents: Long?, currency: String, history: List<Long>): Pair<((() -> Unit) -> Unit), @Composable () -> Unit> {
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val check: (() -> Unit) -> Unit = { go -> if (cents != null && app.owed.data.isUnusual(cents, history)) pending = go else go() }
+    val dialog: @Composable () -> Unit = {
+        pending?.let { go ->
+            IosAlert(
+                title = stringResource(R.string.big_amount_title, money(cents ?: 0, currency)),
+                message = stringResource(R.string.big_amount_body),
+                confirmText = stringResource(R.string.big_amount_yes),
+                onConfirm = { pending = null; go() },
+                onDismiss = { pending = null },
+            )
+        }
+    }
+    return check to dialog
 }

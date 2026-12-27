@@ -1,5 +1,8 @@
 package app.owed.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
+import app.owed.data.GroupOwe
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,6 +72,9 @@ fun PeopleScreen(
     onAdd: () -> Unit,
     onSettleAll: (PersonUi) -> Unit,
     onDeleteSide: (PersonUi) -> Unit,
+    groupOwes: List<GroupOwe> = emptyList(),
+    onOpenGroup: (Long) -> Unit = {},
+    onMoveOwe: (GroupOwe) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     var search by rememberSaveable { mutableStateOf("") }
@@ -89,7 +95,8 @@ fun PeopleScreen(
                 CircleIconButton(PlusIcon, stringResource(R.string.add), onAdd)
             }
         }
-        item { TotalCard(theyOweMe, all) }
+        item { TotalCard(theyOweMe, all, groupOwes) }
+        if (all.isNotEmpty()) item { Spacer(Modifier.height(12.dp)); TipBubble("people", stringResource(R.string.tip_people)) }
 
         if (all.isNotEmpty()) {
             item {
@@ -113,12 +120,13 @@ fun PeopleScreen(
 
         when {
             people == null -> Unit
-            all.isEmpty() -> item {
+            all.isEmpty() && groupOwes.isEmpty() -> item {
                 EmptyState(
                     stringResource(if (theyOweMe) R.string.empty_owed_title else R.string.empty_i_owe_title),
                     stringResource(R.string.empty_body),
                 )
             }
+            all.isEmpty() -> Unit
             shown.isEmpty() -> item { EmptyState(stringResource(R.string.empty_filter), null) }
             else -> item {
                 GroupedCard {
@@ -140,6 +148,43 @@ fun PeopleScreen(
                 SectionFooter(stringResource(R.string.swipe_hint))
             }
         }
+        // money from groups: counted in the total above; one tap moves it into this list
+        if (groupOwes.isNotEmpty()) {
+            item {
+                SectionHeader(stringResource(R.string.from_groups))
+                GroupedCard {
+                    groupOwes.forEachIndexed { i, o ->
+                        key("g${o.groupId}:${o.memberId}") {
+                            var taps by remember { mutableIntStateOf(0) }
+                            Row(
+                                Modifier.fillMaxWidth().clickable { taps++; onOpenGroup(o.groupId) }.padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Avatar(o.name, directionTint(theyOweMe), size = 40.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(o.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(GroupIcon, null, tint = Owed.colors.secondary, modifier = Modifier.size(14.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(o.groupName, style = MaterialTheme.typography.labelMedium, color = Owed.colors.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                                Text(money(o.cents, o.currency), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = directionTint(theyOweMe))
+                                Spacer(Modifier.width(4.dp))
+                                CompositionLocalProvider(LocalRelay provides taps) { Chevron(Owed.colors.tertiary) }
+                            }
+                            Box(Modifier.padding(start = 68.dp, end = 16.dp, bottom = 12.dp)) {
+                                TintButton(stringResource(if (theyOweMe) R.string.group_move_owed else R.string.group_move_i_owe), directionTint(theyOweMe),
+                                    Modifier.fillMaxWidth(), confirm = true) { onMoveOwe(o) }
+                            }
+                        }
+                        if (i < groupOwes.lastIndex) RowSeparator(startIndent = 68.dp)
+                    }
+                }
+                SectionFooter(stringResource(R.string.from_groups_footer))
+            }
+        }
     }
     CollapsingTitleBar(title, listState) {
         CircleIconButton(PlusIcon, stringResource(R.string.add), onAdd)
@@ -149,9 +194,10 @@ fun PeopleScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TotalCard(theyOweMe: Boolean, all: List<PersonUi>) {
+private fun TotalCard(theyOweMe: Boolean, all: List<PersonUi>, owes: List<GroupOwe> = emptyList()) {
     val c = Owed.colors
-    val total = remember(all) { sumMaps(all.map { it.remaining }) }
+    // people and group amounts together: what you are owed (or owe) everywhere
+    val total = remember(all, owes) { sumMaps(all.map { it.remaining } + owes.map { mapOf(it.currency to it.cents) }) }
     val open = remember(all) { all.flatMap { it.open } }
     val tint = directionTint(theyOweMe)
     GroupedCard(sheen = true) {
@@ -247,7 +293,7 @@ private fun PersonRow(p: PersonUi, onClick: () -> Unit) {
             .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(p.person.name, if (settled) c.gray else dirTint, overdue = p.status == DebtStatus.OVERDUE)
+        Avatar(p.person.name, if (settled) c.gray else dirTint, overdue = p.status == DebtStatus.OVERDUE, photoId = p.person.id, modifier = Modifier.sharedAvatar(p.person.id))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -273,7 +319,7 @@ private fun PersonRow(p: PersonUi, onClick: () -> Unit) {
             color = if (settled) c.secondary else dirTint,
             maxLines = 1,
         )
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.tertiary)
+        Chevron(c.tertiary)
     }
 }
 

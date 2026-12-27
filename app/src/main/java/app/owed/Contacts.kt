@@ -74,4 +74,11 @@ object Contacts {
             null,
         )?.use { c -> if (c.moveToFirst()) c.getString(0)?.trim()?.takeIf { it.isNotEmpty() } else null }
     }.getOrNull()
+
+    /** The photo of the one contact chosen in the system picker, if it has one. */
+    fun photoOf(ctx: Context, contact: Uri): android.graphics.Bitmap? = runCatching {
+        ContactsContract.Contacts.openContactPhotoInputStream(ctx.contentResolver, contact, true)?.use {
+            android.graphics.BitmapFactory.decodeStream(it)
+        }
+    }.getOrNull()
 }

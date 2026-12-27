@@ -1,5 +1,6 @@
 package app.owed.ui
 
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -309,14 +310,34 @@ fun AmountDisplay(
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(
-            symbol + groupDigits(input.ifEmpty { "0" }, decimalSeparator(), locale),
+        // typing roll: new digits rise into place, changed ones roll over
+        val big = TextStyle(
             fontSize = if (input.length > 8) 44.sp else 56.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-1.5).sp,
-            color = if (input.isEmpty()) c.tertiary else color,
-            maxLines = 1,
         )
+        val tone by androidx.compose.animation.animateColorAsState(if (input.isEmpty()) c.tertiary else color, label = "amount")
+        val sep = decimalSeparator()
+        val isSum = input.drop(1).any { it == '+' || it == '-' }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(symbol, style = big, color = tone, maxLines = 1)
+            if (isSum) {
+                // each number grouped on its own: "1.250 + 45,5"
+                val shown = Regex("[+-]|[^+-]+").findAll(input).joinToString("") { m ->
+                    when (m.value) { "+" -> " + "; "-" -> " − "; else -> groupDigits(m.value, sep, locale) }
+                }
+                OdometerText(shown, big.copy(fontSize = if (shown.length > 12) 30.sp else 40.sp), tone)
+            } else {
+                OdometerText(groupDigits(input.ifEmpty { "0" }, sep, locale), big, tone)
+            }
+        }
+        if (isSum) {
+            val total = app.owed.data.Money.parse(input, currency, allowZeroOrNegative = true)
+            Text(
+                "= " + (total?.let { app.owed.data.Money.format(it, currency, locale) } ?: "…"),
+                style = MaterialTheme.typography.titleMedium, color = c.secondary,
+            )
+        }
         Box {
             Row(
                 Modifier
@@ -429,7 +450,10 @@ fun Keypad(decimals: Int = 2, onKey: (Char) -> Unit) {
     val c = Owed.colors
     val haptics = rememberHaptics()
     val sep = decimalSeparator()
-    val rows = listOf("123", "456", "789", (if (decimals > 0) "$sep" else " ") + "0<")
+    // a small calculator column (+ − =) in Business mode; Simple mode keeps just the numbers
+    val calc = LocalSimple.current.not()
+    val rows = if (calc) listOf("123+", "456-", "789=", (if (decimals > 0) "$sep" else " ") + "0<")
+        else listOf("123", "456", "789", (if (decimals > 0) "$sep" else " ") + "0<")
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -437,9 +461,12 @@ fun Keypad(decimals: Int = 2, onKey: (Char) -> Unit) {
         rows.forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { k ->
+                    // in the calculator layout the backspace spans the last two columns
+                    val w = if (calc && k == '<') 2f else 1f
+                    val op = k == '+' || k == '-' || k == '='
                     Box(
                         Modifier
-                            .weight(1f)
+                            .weight(w)
                             .height(50.dp)
                             .then(
                                 when (k) {
@@ -448,7 +475,7 @@ fun Keypad(decimals: Int = 2, onKey: (Char) -> Unit) {
                                     '<' -> Modifier.clip(ControlShape).pointerInput(Unit) {
                                         detectTapGestures(
                                             onTap = { haptics.tick(); onKey('<') },
-                                            onLongPress = { haptics.success(); repeat(20) { onKey('<') } },
+                                            onLongPress = { haptics.success(); repeat(40) { onKey('<') } },
                                         )
                                     }
                                     // number keys are made of the card surface and press in like real keys
@@ -460,7 +487,8 @@ fun Keypad(decimals: Int = 2, onKey: (Char) -> Unit) {
                         when (k) {
                             '<' -> Icon(BackspaceIcon, stringResource(R.string.delete), tint = c.label, modifier = Modifier.size(26.dp))
                             ' ' -> Unit
-                            else -> Text(k.toString(), fontSize = 26.sp, fontWeight = FontWeight.Medium, color = c.label)
+                            '-' -> Text("−", fontSize = 26.sp, fontWeight = FontWeight.Medium, color = c.blue)
+                            else -> Text(k.toString(), fontSize = 26.sp, fontWeight = FontWeight.Medium, color = if (op) c.blue else c.label)
                         }
                     }
                 }

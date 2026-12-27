@@ -1,5 +1,7 @@
 package app.owed.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -59,8 +61,10 @@ fun TransactionsScreen(
     contentPadding: PaddingValues,
     onAdd: () -> Unit,
     onFeedClick: (FeedItem) -> Unit,
+    onBudget: (String, Long?) -> Unit = { _, _ -> },
 ) {
     val c = Owed.colors
+    val simple = LocalSimple.current
     val listState = rememberLazyListState()
     var monthText by rememberSaveable { mutableStateOf(YearMonth.now().toString()) }
     val month = YearMonth.parse(monthText)
@@ -166,7 +170,7 @@ fun TransactionsScreen(
                                     scope.launch { listState.animateScrollToItem(target) }
                                 },
                                 color = c.blue,
-                            ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = c.tertiary) }
+                            ) { Chevron(c.tertiary) }
                         }
                     }
                     SectionFooter(stringResource(R.string.lending_footer_month))
@@ -178,6 +182,11 @@ fun TransactionsScreen(
                     SectionHeader(stringResource(R.string.spending_by_category))
                     CategoryBars(breakdown.items, breakdown.currency, c.expense)
                 }
+            }
+
+            // Business mode: monthly budgets per category (this month only)
+            if (state != null && !simple && month == YearMonth.now()) {
+                item { Budgets(state, onBudget) }
             }
 
             item {
@@ -289,5 +298,70 @@ private fun TotalLine(label: String, value: Amounts, color: Color, sign: String,
             fontWeight = FontWeight.SemiBold,
             color = if (value.isEmpty()) Owed.colors.secondary else color,
         )
+    }
+}
+
+/** Monthly budgets: how much of each one is used, with a gentle colour change at 80 % and 100 %. */
+@Composable
+private fun Budgets(state: AppState, onBudget: (String, Long?) -> Unit) {
+    val c = Owed.colors
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val cur = state.mainCurrency
+    var editing by remember { mutableStateOf<String?>(null) }
+    var choosing by remember { mutableStateOf(false) }
+    SectionHeader(stringResource(R.string.budgets))
+    GroupedCard {
+        state.budgets.entries.sortedBy { categoryName(ctx, it.key) }.forEach { (cat, budget) ->
+            val spent = app.owed.data.monthSpent(state.txns, cat, cur, state.today)
+            val ratio = spent.toFloat() / budget.coerceAtLeast(1)
+            val tone = when { ratio >= 1f -> c.red; ratio >= 0.8f -> c.orange; else -> c.green }
+            Row(
+                Modifier.fillMaxWidth().clickable { editing = cat }.padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CategoryTile(cat, tone, size = 32.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row {
+                        Text(categoryLabel(cat), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1)
+                        Text(stringResource(R.string.budget_of, money(spent, cur), money(budget, cur)), style = MaterialTheme.typography.labelMedium, color = tone)
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    ProgressBar(ratio.coerceAtMost(1f), tone)
+                }
+            }
+            RowSeparator(startIndent = 60.dp)
+        }
+        Box {
+            ListRow(stringResource(R.string.budget_add), onClick = { choosing = true }, color = c.blue) {
+                Icon(PlusIcon, null, tint = c.blue, modifier = Modifier.size(18.dp))
+            }
+            IosMenu(choosing, onDismiss = { choosing = false }) {
+                (app.owed.data.Categories.forKind(app.owed.data.Txn.EXPENSE) + state.customExpense).distinct()
+                    .filter { it !in state.budgets }.forEach { cat ->
+                        MenuChoice(categoryLabel(cat), false) { choosing = false; editing = cat }
+                    }
+            }
+        }
+    }
+    SectionFooter(stringResource(R.string.budget_footer))
+    editing?.let { cat ->
+        var text by remember(cat) { mutableStateOf(state.budgets[cat]?.let { app.owed.data.Money.plain(it, cur) } ?: "") }
+        val cents = app.owed.data.Money.parse(text, cur)
+        IosAlert(
+            title = stringResource(R.string.budget_for, categoryLabel(cat)),
+            message = stringResource(R.string.budget_dialog_body, cur),
+            confirmText = stringResource(R.string.save),
+            confirmEnabled = cents != null,
+            onConfirm = { onBudget(cat, cents); editing = null },
+            onDismiss = { editing = null },
+        ) {
+            AlertField(text, { text = it }, money(0, cur),
+                androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+            if (state.budgets.containsKey(cat)) {
+                Text(stringResource(R.string.budget_remove), color = c.red, style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 10.dp).clickable { onBudget(cat, null); editing = null })
+            }
+        }
     }
 }

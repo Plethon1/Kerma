@@ -1,9 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Kerma green, lit from the top like an Apple icon -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <gradient
-        android:angle="270"
-        android:startColor="#42E695"
-        android:endColor="#0EA371"
-        android:type="linear" />
-</shape>
+<!-- Kerma green, lit from the top, with a warm glow behind the coin -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0" android:startY="0"
+                android:endX="0" android:endY="108"
+                android:startColor="#FF42E695"
+                android:endColor="#FF0EA371" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54" android:centerY="40"
+                android:gradientRadius="52"
+                android:startColor="#4DFFFFCC"
+                android:endColor="#00FFFFCC" />
+        </aapt:attr>
+    </path>
+</vector>
