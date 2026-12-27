@@ -23,13 +23,8 @@
 - Softer, shorter sounds when you add a debt or get money back.
 - **Repeating debts** (weekly, monthly, yearly): the next one appears on its date, never earlier.
 - New entries count as cash from / into your balance by default, and that switch is always in view.
-- New **gold coin icon** with an embossed K (also in the app, the lock screen and the themed icon).
-  Tap the coin on the Overview.
-- Deeper 3D look: grey midtones in dark mode, soft green ones in light mode, with a bevelled edge on every card.
-- Small animations: letters that roll on buttons, check boxes that fill up, a line that traces the field you type in,
-  a pen stroke under the chosen tab, amounts whose digits rise as you type, share icons that fly off like a sent
-  message, arrows that nudge, a sliding selector, + turning into ×, a drawn check when saving or settling, and the
-  person's photo flying between the list and their page.
+- New **gold coin icon**.
+- A richer look in light and dark mode, with new animations throughout.
 - **Simple or Business**: pick how Kerma looks on the first start. You can use both: switch any time in Settings,
   and everything you entered stays.
   Simple has bigger text and buttons, four tabs (Overview, Who owes me, I owe,
@@ -53,8 +48,7 @@
   group (no double counting; deleting either side removes both, with undo).
 - Groups: record a **partial payment**, send each person a reminder with just their amount, share a who-pays-whom
   picture, **archive** settled groups, split presets (everyone / just me and…) and a **tip** helper (+5/10/15 %).
-- **New first start**: a short cinematic intro about privacy and open source (swipe through three cards that turn
-  in 3D around a rendered gold coin, over backgrounds made with Higgsfield), then language, starting amount and Simple or Business. It can be replayed in Settings.
+- **New first start**: a short intro, then language, starting amount and Simple or Business. It can be replayed in Settings.
 - Database version 6 (books, tags, archived groups, links between group payments and debts); older data upgrades
   in place, nothing is lost. Backups now also carry receipts, books and tags.
 
@@ -82,10 +76,7 @@
 - The bar that appears when you scroll keeps the + button aligned with the page margin.
 
 ## 2.5.3 (versionCode 13)
-- One soft look everywhere: every card has the balance card's gentle grey tone (lighter at the top, hairline rim);
-  the cards that lead a screen get its soft light too. In light mode cards float on a very soft shadow.
-- Touch feedback: a soft glow blooms from your finger and buttons and cards press in slightly (no Material ripples).
-- Tab bar: tapped tabs glow, the selected icon springs.
+- One soft, consistent look on every screen, with new touch feedback.
 - Overview: the quick actions are Apple-style tiles (icon + short label), so no label is cut off;
   the balance card no longer has empty space at the bottom.
 

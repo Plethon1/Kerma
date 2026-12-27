@@ -100,7 +100,7 @@ private val Green = Color(0xFF0EA371)
 private val Gold = Color(0xFFF5C04A)
 private val Soft = Color.White.copy(alpha = 0.72f)
 
-/** The 36 frames of the 3D coin turning once (rendered in Blender), listed so the build keeps them. */
+/** The coin frames, listed so the build keeps them. */
 private val COIN_FRAMES = intArrayOf(
         R.drawable.coin_spin_00,
         R.drawable.coin_spin_01,
@@ -256,7 +256,7 @@ private fun IntroPages(frames: List<ImageBitmap>, last: Int, onSkip: () -> Unit,
     val zoom by drift.animateFloat(1.06f, 1.16f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Reverse), label = "zoom")
 
     Box(Modifier.fillMaxSize()) {
-        // backgrounds: slow Ken Burns zoom, parallax against the swipe, cross-fading between scenes
+        // backgrounds
         pages.forEachIndexed { i, (bg, _, _) ->
             val a = (1f - abs(pos - i)).coerceIn(0f, 1f)
             if (a > 0f) {

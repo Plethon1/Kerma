@@ -98,7 +98,6 @@ On Debian or Ubuntu, `bash make-apk.sh` installs everything needed, runs the che
 
 ## How Kerma is made
 Kerma is designed, directed and tested by Plethon. Most of the code was written with an AI assistant (Claude, by Anthropic).
-The intro backgrounds were generated with Higgsfield and the spinning 3D coin was rendered in Blender.
 The money logic is covered by automated tests, database upgrades are checked against real databases,
 and every release is used on a real phone before it is published.
 
